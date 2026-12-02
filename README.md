@@ -1,0 +1,200 @@
+# Forever Raid Tools
+
+Raid reminders, boss reminders and boss bars for WoW Forever raids, by Naowh. It is meant to replace a boss mod in raids
+and does nothing in dungeons or the open world.
+
+Target client: WoW Forever only (`## Interface: 16001`, API checked against build 1.60.1.71139).
+
+## Layout
+
+- `ForeverRaidTools/` is the addon folder that goes into `Interface/AddOns`.
+- `tests/` holds the checks that run outside the game.
+- `sync-kit.py` copies Naowh Forever's settings kit into `ForeverRaidTools/Kit/`.
+- `sync-raids.py` writes `Core/RaidData.lua` (raids, bosses, encounter IDs, ability spell IDs) from
+  Naowh Forever's Dungeon Journal data. Run it again when that data gains a raid's abilities or encounters.
+
+| File | What it owns |
+| --- | --- |
+| `Core/Host.lua` | Saved data, profiles, chat output, shared helpers. Starts at login. |
+| `Core/Media.lua` | The fonts and bar textures a display can use: Naowh's, the game's, and LibSharedMedia's when it is loaded. |
+| `UI/Look.lua` | The panel the Edit button beside an unlocked display opens: that display's font, size, colours and texture. |
+| `Core/Notes.lua` | Note text to reminders, and who a reminder is for. Pure Lua. |
+| `Core/Alerts.lua` | Encounter alerts: storage, who they load for, text import and export. Pure Lua apart from storage. |
+| `Core/Profiles.lua` | Profile storage and the profile share string. Pure Lua apart from storage. |
+| `Core/Store.lua` | Saved reminder sets, the loaded set, the set received from the leader. |
+| `Display/Display.lua` | Text, bar and icon displays, speech, unlock-to-move. |
+| `Display/AuraTracking.lua` | Aura displays built on the game's managed `AuraContainer` frames. |
+| `Display/AuraGlows.lua` | Borders on the default raid frames, one managed aura slot per glow. |
+| `Core/RaidTools.lua` | Invites, auto-promote, break timer, auto-repair, loot reminder. |
+| `Core/RaidList.lua` | The raid shopping list per character, counted in bags and bank, and when its window opens on its own. |
+| `Core/Engine.lua` | Schedules reminders from the pull countdown and the encounter start. |
+| `Core/ReadyCheck.lua` | The checks run on a ready check. |
+| `Core/Interrupts.lua` | The kick rotation and its display. |
+| `Core/Comms.lua` | Sends and receives the raid set, break timers and nicknames. |
+| `Core/Versions.lua` | Version check: what each raider has of an addon, the raid reminders or a boss reminder. |
+| `Core/Assignments.lua` | Team plans: splits the raid and writes `assign:` lines into the raid set. |
+| `Core/AuraSounds.lua` | Aura sounds, registered with the game's own `C_UnitAuras.AddAuraSound`. |
+| `Display/BossBars.lua` | Boss bars: the game's boss timeline as normal and emphasized bars, in raids; hides the game's own timeline. |
+| `Core/Nicknames.lua` | Your nickname, the ones other players share, and where they are used. |
+| `Kit/Kit.lua` | What Naowh Forever's settings kit needs from Naowh Forever: its theme, text and drawing helpers, and the switch, slider, dropdown and colour controls. |
+| `Kit/View/`, `Kit/Settings/` | Naowh Forever's row engine and declared settings pages, copied by `sync-kit.py`. Never edited here. |
+| `UI/Widgets.lua` | Colours (Naowh Forever's theme), sizes and the controls the editing screens use. |
+| `UI/Window.lua` | The window on Naowh Forever's options layout: the sidebar of sections, the header, the tabs and each tab's page. |
+| `UI/HomePage.lua` | The Tonight screen. |
+| `UI/MinimapButton.lua` | The minimap button. |
+| `UI/GeneralPage.lua` | The General tab of Profiles. |
+| `UI/RaidListWindow.lua` | The small Raid List window (`/raidlist`). |
+| `UI/RaidListPage.lua` | The Raid List tab of Tonight. |
+| `UI/NotesPage.lua` | The Notes section: Shared Notes and Personal Notes. |
+| `UI/Timeline.lua` | The Timeline tab of Bosses: ability rows, phases and reminders on one zoomable axis, and Edit timings. |
+| `Core/RaidData.lua` | Forever's raids, bosses and abilities, written by `sync-raids.py`. |
+| `UI/AlertsPage.lua` | The Raids section: a tab per raid (its bosses, then a boss's abilities) and All reminders, with the reminder editor. |
+| `UI/ReadyPage.lua` | The Ready Check tab of Raid Leader. |
+| `UI/InterruptsPage.lua` | The Interrupts screen. |
+| `UI/ProfilesPage.lua` | The Profiles screen. |
+| `UI/NicknamesPage.lua` | The Nicknames screen. |
+| `UI/AuraGlowsPage.lua` | The Glows tab of Auras. |
+| `UI/AuraTrackingPage.lua` | The Tracking tab of Auras. |
+| `UI/AuraSoundsPage.lua` | The Sounds tab of Auras. |
+| `UI/AssignmentsPage.lua` | The Assignments tab of Raid Leader. |
+| `UI/VersionsPage.lua` | The Version Check tab of Raid Leader. |
+| `UI/RaidToolsPage.lua` | The Raid Tools tab of Raid Leader. |
+| `UI/Form.lua` | Turns a table of settings groups into settings cards, and builds the panels beside an unlocked display. |
+| `UI/Displays.lua` | The Displays tabs, one per display. |
+| `Core/Commands.lua` | `/frt`. |
+
+## What works in 0.1.0
+
+- Notes, laid out like Northern Sky Raid Tools' notes: Shared Notes (Load & Send to the raid) and
+  Personal Notes, each a list with a boss filter beside a row-by-row builder or raw text, a Timeline
+  button, and on Shared Notes the received note with when it arrived and an unload button. A personal
+  note can auto-load for its boss and your spec (a spec note wins over an All specs note).
+- Import of a pasted reminder string; a string with several bosses becomes one set per boss.
+- Note grammar: `time`, `ph`, `tag`, `spellid`, `text`, `dur`, `TTS`, `TTSTimer`, `countdown`,
+  `colors`, `DisplayType`, an `EncounterID` header per boss, and negative times before the pull.
+- Tags: character name, `tank`, `healer`, `damager` (or `dps`), `melee`, `ranged`, `group1` to
+  `group8`, spec ID, class ID, `everyone`.
+- Text, bar and icon displays with text-to-speech and a spoken countdown; unlock to move them.
+- Load and send to the group; the raid leader or an assistant can send, everyone else receives.
+- Displays screen: reminder defaults, speech, and the size, spacing, growth and colours of the text, bar
+  and icon displays.
+- Timeline screen: the boss's ability rows with casts, phase flags and the
+  note's reminders on one axis. Scroll zooms, right-drag pans; double-click adds a reminder, drag moves, Alt-drag copies,
+  middle-click deletes, click edits. Edit timings: the raid leader places casts and phase start times, saved in the note
+  as `phase:N;at:S;`, `row:KEY;name:...;` and `cast:KEY;ph:N;time:S;dur:S;` lines under the boss header, so they go to
+  the raid with it. Simulate plays the reminders from where you are looking. In a fight, a phase's reminders run from
+  its start time in the loaded note's timings; a phase with no start time does not fire.
+- Raids: a tab per Forever raid listing its bosses; a boss shows its abilities with + to make a reminder
+  for one (trigger times, display, speech and load rules), and All reminders lists every one with
+  import and export as text. A reminder keeps its boss's name, so one made before the raid data has
+  that boss's encounter ID fires once it does.
+- Ready check: empty slots, minimum item level, enchants, durability, group number and
+  note assignments, shown as one text block; Ready Check screen to configure it.
+- Interrupt display: follows the `intstart` rotation by counting casts on your target, focus or boss 1.
+- Profiles: create, load, copy, reset, delete, main profile, use on all characters, and import or export
+  as text, optionally with boss reminders.
+- Raid Tools: whisper and guild invites, auto-accept guild invites, auto-promote, a raid break timer
+  (`/frt break 5`), auto-repair and a loot reminder.
+- Nicknames: one nickname for all your characters, shared with the raid and guild; usable as a reminder
+  tag, in kick rotations and boss reminder name rules; optional on the default raid frames.
+- Version check: the leader or an assistant asks the raid for an addon version, or whether the raid
+  reminders or one boss reminder match theirs.
+- Assignments: plans that split the raid into named teams (by group, role-balanced, or melee and
+  ranged) and write them into the loaded raid set; each raider sees theirs on the pull timer.
+- Aura sounds: a sound when a chosen aura lands on you, gains a stack or drops off, played by the
+  game itself; text import and export, and carried in a profile exported with data.
+- Aura tracking: icon rows of buffs or debuffs on you, your target or focus, drawn by the game's own
+  aura container so they work while auras are secret to addons.
+- Aura glows: a coloured border on the default raid frame of raiders with a dispellable debuff, a
+  boss debuff or a buff by spell ID.
+- Boss bars: the game's boss timeline drawn as bars, BigWigs-style; a bar with 10 seconds or less
+  left moves to a bigger emphasized display. The game's own timeline is hidden while they are on.
+- Raid List: a small shopping list of raid consumables (`/raidlist`) showing how many of each you carry,
+  red when you have none, counting bags and bank. Starts from a preset for the character's class and spec:
+  flask, potions and buff food for everyone, then the role's elixirs, scroll and weapon oil or stone.
+  Each preset line counts every item of its kind, Forever's own copies included;
+  + adds an item, right-click removes one. Opens on joining a
+  raid group, at a set day and time, or only by command.
+- `/frt`, `/frt test`, `/frt move`, `/frt send`, `/frt clear`.
+
+## Not built yet
+
+Everything else in the mock-up: boss reminders, aura sounds,
+tracking and glows, Invite / Arrange on the Notes screen, ready check, assignments, interrupt display, raid tools,
+version check, on-screen notes, the settings pages, and profile import and export. The parser already reads `assign:`, `invitelist:` and `intstart` blocks, `sound` and
+`glowunit`, but nothing acts on them yet.
+
+## Why
+
+- **One reminder set, plain text.** Sets use the same line grammar raid leaders already write for
+  Northern Sky Raid Tools, so existing notes paste in unchanged. The code is our own.
+- **Time from the pull, not the combat log.** The combat log is closed to addons on Forever, so
+  reminders run from `ENCOUNTER_START` plus a timer.
+- **Phases after the first are not scheduled yet.** Nothing on Forever tells an addon when a phase
+  starts until we have per-boss detection. `Engine.StartPhase` is the hook for it. Reminders with
+  `ph:2` or higher parse and save but do not fire.
+- **Pre-pull reminders fire for every loaded boss.** There is no zone-to-boss map yet, so a negative
+  time fires on any pull countdown inside a raid instance.
+- **The interrupt rotation advances once per enemy cast**, kicked or not, because nothing on Forever
+  tells an addon who interrupted. Everyone in a kick group has to watch the same enemy.
+- **Names: first name, or full name when two raiders share one.** `UnitName("player")` returns only
+  the first name on Forever, so a tag normally uses that. When another raid member has the same first
+  name, only the full "First Last" in the tag matches. Senders are matched against the raid roster by
+  full name, falling back to a first name only when it is unique. Roster names are read with
+  `GetUnitName("raidN", true)`; that this returns the surname for raid members is not yet verified.
+- **Raid groups only.** Sets are sent and accepted only in a raid group, from the leader or an assistant.
+- **A boss pull locks the displays.** Starting an encounter ends the Move displays preview so samples
+  never mix with real reminders.
+- **Melee or ranged is a class and spec guess.** Healers, hunters, mages, warlocks and priests are
+  ranged; druids and shamans are ranged in their first spec; everyone else is melee.
+- **Sending is refused in combat** and is spaced out, because the client throttles addon messages
+  and may block them during an encounter.
+- **A received set replaces the loaded raid set** until it is unloaded; only a leader or assistant
+  is accepted as a sender in a raid.
+- **A profile string is plain `key=value` lines.** Import reads it as data and keeps only keys the addon
+  knows, with the right type and, for choices, an allowed value. Nothing in a string is ever run. The
+  Installer can write the same format for the paid Naowh profile.
+- **Escape closes the window through its own key handler**, as Naowh Forever's windows do, not through
+  `UISpecialFrames`. Keys the window does not use are passed on to the game. Passing keys on cannot
+  be changed in combat, so a window first opened in combat does not answer Escape until it is
+  opened again out of combat.
+- **Standalone only.** There is no Naowh Forever module build.
+- **Settings use Naowh Forever's own kit.** Each settings screen is declared as cards and rows with
+  `Settings.Page(key, store):Card{...}` and drawn by Naowh Forever's page engine, so it looks and
+  works like Naowh Forever's options window. The kit's files are Naowh Forever's, copied by
+  `sync-kit.py` with one change: they find the addon's table instead of Naowh Forever's global.
+  `Kit/Kit.lua` supplies the rest. Run the script again after the kit changes in Naowh Forever.
+- **Ten sections in the sidebar, the rest as tabs.** Raids holds a tab per raid and All reminders;
+  Notes holds Shared Notes and Personal Notes; Bosses holds the Timeline;
+  Auras holds Sounds, Tracking and Glows; Raid Leader holds Raid Tools, Ready Check, Assignments and
+  Version Check; General is a tab of Profiles.
+- **Code style follows Naowh Forever's** (Lua 5.1, ASCII, CRLF, one header comment per file).
+
+## Checks
+
+```sh
+lua5.1 tests/test-compile.lua
+lua5.1 tests/test-notes.lua
+lua5.1 tests/test-alerts.lua
+lua5.1 tests/test-readycheck.lua
+lua5.1 tests/test-interrupts.lua
+lua5.1 tests/test-profiles.lua
+lua5.1 tests/test-raidtools.lua
+lua5.1 tests/test-nicknames.lua
+lua5.1 tests/test-bossbars.lua
+lua5.1 tests/test-media.lua
+lua5.1 tests/test-auraglows.lua
+lua5.1 tests/test-auratracking.lua
+lua5.1 tests/test-aurasounds.lua
+lua5.1 tests/test-assignments.lua
+lua5.1 tests/test-versions.lua
+lua5.1 tests/test-engine.lua
+lua5.1 tests/test-window.lua
+luacheck ForeverRaidTools tests
+```
+
+## Not yet verified in the game
+
+Nothing here has run in the Forever client. First things to confirm: the addon loads without
+errors, saved sets survive a reload, the displays appear and move, text-to-speech speaks, a set
+sent in a group arrives, and whether addon messages go through during a raid encounter.

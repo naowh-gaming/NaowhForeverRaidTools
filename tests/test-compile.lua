@@ -1,0 +1,7 @@
+-- test-compile.lua: compiles every addon file with Lua 5.1, which enforces limits luacheck does not.
+local files = { "Core/Host.lua", "Core/RaidData.lua", "Core/Media.lua", "Core/Notes.lua", "Core/Alerts.lua", "Core/Profiles.lua", "UI/ProfilesPage.lua", "Core/Store.lua", "Display/Display.lua", "Core/Engine.lua",
+    "Core/ReadyCheck.lua", "Core/Interrupts.lua", "UI/InterruptsPage.lua", "Core/Comms.lua", "Core/Nicknames.lua", "Display/AuraGlows.lua", "UI/AuraGlowsPage.lua", "Display/BossBars.lua", "Display/AuraTracking.lua", "UI/AuraTrackingPage.lua", "Core/AuraSounds.lua", "UI/AuraSoundsPage.lua", "Core/Assignments.lua", "UI/AssignmentsPage.lua", "Core/Versions.lua", "UI/VersionsPage.lua", "UI/NicknamesPage.lua", "Core/RaidTools.lua", "UI/RaidToolsPage.lua", "UI/Form.lua", "UI/Look.lua", "UI/ReadyPage.lua", "UI/Widgets.lua", "UI/Window.lua", "UI/MinimapButton.lua", "UI/GeneralPage.lua", "UI/HomePage.lua", "UI/NotesPage.lua", "UI/Timeline.lua", "UI/AlertsPage.lua", "UI/Displays.lua", "Core/Commands.lua",
+    "Kit/Kit.lua", "Kit/View/View.lua", "Kit/View/Kinds.lua", "Kit/Settings/Settings.lua", "Kit/Settings/Style.lua", "Kit/Settings/Controls.lua", "Kit/Settings/Rows.lua", "Kit/Settings/Page.lua",
+    "Core/RaidList.lua", "UI/RaidListWindow.lua", "UI/RaidListPage.lua" }
+for i = 1, #files do assert(loadfile("ForeverRaidTools/" .. files[i])) end
+print(("test-compile: %d files compile"):format(#files))

@@ -1,0 +1,61 @@
+## Interface: 16001
+## Title: Forever Raid Tools
+## Notes: Raid reminders and boss bars for Forever raids. /frt
+## Author: Naowh
+## Version: 0.1.0
+## LoadSavedVariablesFirst: 1
+## SavedVariables: ForeverRaidToolsDB
+
+Core\Host.lua
+Core\RaidData.lua
+Core\Media.lua
+Core\Notes.lua
+Core\Alerts.lua
+Core\Profiles.lua
+Core\Store.lua
+Display\Display.lua
+Display\AuraTracking.lua
+Display\AuraGlows.lua
+Display\BossBars.lua
+Core\Engine.lua
+Core\ReadyCheck.lua
+Core\Interrupts.lua
+Core\Comms.lua
+Core\Nicknames.lua
+Core\Versions.lua
+Core\Assignments.lua
+Core\AuraSounds.lua
+Core\RaidTools.lua
+Core\RaidList.lua
+Kit\Kit.lua
+Kit\View\View.lua
+Kit\View\Kinds.lua
+Kit\Settings\Settings.lua
+Kit\Settings\Style.lua
+Kit\Settings\Controls.lua
+Kit\Settings\Rows.lua
+Kit\Settings\Page.lua
+UI\Widgets.lua
+UI\Form.lua
+UI\Look.lua
+UI\Window.lua
+UI\MinimapButton.lua
+UI\HomePage.lua
+UI\NotesPage.lua
+UI\Timeline.lua
+UI\AlertsPage.lua
+UI\AuraSoundsPage.lua
+UI\AuraTrackingPage.lua
+UI\AuraGlowsPage.lua
+UI\ReadyPage.lua
+UI\AssignmentsPage.lua
+UI\InterruptsPage.lua
+UI\RaidToolsPage.lua
+UI\Displays.lua
+UI\ProfilesPage.lua
+UI\NicknamesPage.lua
+UI\VersionsPage.lua
+UI\GeneralPage.lua
+UI\RaidListWindow.lua
+UI\RaidListPage.lua
+Core\Commands.lua
