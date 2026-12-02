@@ -84,7 +84,7 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   as `phase:N;at:S;`, `row:KEY;name:...;` and `cast:KEY;ph:N;time:S;dur:S;` lines under the boss header, so they go to
   the raid with it. Simulate plays the reminders from where you are looking. In a fight, a phase's reminders run from
   its start time in the loaded note's timings; a phase with no start time does not fire.
-- Raids: a tab per Forever raid listing its bosses; a boss shows its abilities with + to make a reminder
+- Raids: a sidebar entry per Forever raid listing its bosses; a boss shows its abilities with + to make a reminder
   for one (trigger times, display, speech and load rules), and All reminders lists every one with
   import and export as text. A reminder keeps its boss's name, so one made before the raid data has
   that boss's encounter ID fires once it does.
@@ -119,10 +119,12 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
 
 ## Not built yet
 
-Everything else in the mock-up: boss reminders, aura sounds,
-tracking and glows, Invite / Arrange on the Notes screen, ready check, assignments, interrupt display, raid tools,
-version check, on-screen notes, the settings pages, and profile import and export. The parser already reads `assign:`, `invitelist:` and `intstart` blocks, `sound` and
-`glowunit`, but nothing acts on them yet.
+- Invite / Arrange on the Notes screen. The parser reads `invitelist:` lines, but nothing invites or
+  moves raiders from them.
+- A reminder's sound and raid frame glow. The builder edits `sound` and `glowunit` and the parser keeps
+  them, but a reminder firing neither plays the sound nor lights the frames.
+- `bossSpell` is parsed and ignored.
+- On-screen notes: a note shown as text during the fight.
 
 ## Why
 
@@ -130,9 +132,9 @@ version check, on-screen notes, the settings pages, and profile import and expor
   Northern Sky Raid Tools, so existing notes paste in unchanged. The code is our own.
 - **Time from the pull, not the combat log.** The combat log is closed to addons on Forever, so
   reminders run from `ENCOUNTER_START` plus a timer.
-- **Phases after the first are not scheduled yet.** Nothing on Forever tells an addon when a phase
-  starts until we have per-boss detection. `Engine.StartPhase` is the hook for it. Reminders with
-  `ph:2` or higher parse and save but do not fire.
+- **Phases after the first run from the note's timings.** Nothing on Forever tells an addon when a
+  phase starts, so a reminder with `ph:2` or higher fires at that phase's start time from the loaded
+  note's `phase:N;at:S;` lines plus its own time. A phase with no start time in the note never fires.
 - **Pre-pull reminders fire for every loaded boss.** There is no zone-to-boss map yet, so a negative
   time fires on any pull countdown inside a raid instance.
 - **The interrupt rotation advances once per enemy cast**, kicked or not, because nothing on Forever
@@ -164,8 +166,8 @@ version check, on-screen notes, the settings pages, and profile import and expor
   works like Naowh Forever's options window. The kit's files are Naowh Forever's, copied by
   `sync-kit.py` with one change: they find the addon's table instead of Naowh Forever's global.
   `Kit/Kit.lua` supplies the rest. Run the script again after the kit changes in Naowh Forever.
-- **Ten sections in the sidebar, the rest as tabs.** Raids holds a tab per raid and All reminders;
-  Notes holds Shared Notes and Personal Notes; Bosses holds the Timeline;
+- **Sections in the sidebar, the rest as tabs.** The RAIDS group has an entry per raid and All reminders;
+  Tonight holds the Raid List; Notes holds Shared Notes and Personal Notes; Bosses holds the Timeline;
   Auras holds Sounds, Tracking and Glows; Raid Leader holds Raid Tools, Ready Check, Assignments and
   Version Check; General is a tab of Profiles.
 - **Code style follows Naowh Forever's** (Lua 5.1, ASCII, CRLF, one header comment per file).
@@ -195,6 +197,7 @@ luacheck ForeverRaidTools tests
 
 ## Not yet verified in the game
 
-Nothing here has run in the Forever client. First things to confirm: the addon loads without
-errors, saved sets survive a reload, the displays appear and move, text-to-speech speaks, a set
-sent in a group arrives, and whether addon messages go through during a raid encounter.
+Testers have run builds in the Forever client: loading, notes, the displays, nicknames, version check
+and the settings dropdowns work. Still unconfirmed: whether addon messages go through during a raid
+encounter, whether the game's boss timeline sends events to boss bars on Forever (it has no encounter
+event data yet), aura sounds and aura tracking in a raid, and aura glows, which need a raid to see.
