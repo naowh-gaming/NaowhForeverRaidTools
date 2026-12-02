@@ -195,6 +195,16 @@ lua5.1 tests/test-window.lua
 luacheck ForeverRaidTools tests
 ```
 
+## Releases
+
+Add the player-facing lines under `## Unreleased` in `CHANGELOG.md` (`### Added`, `### Changed`,
+`### Fixed`), or under `## Changelog` in a pull request's description. Then run the Release workflow
+(Actions > Release > Run workflow) with a bump or an exact version: it writes the version into the
+TOC, `RT.VERSION` and the changelog, tags it, and the tag's run publishes the zip as a GitHub
+release. Versions before 1.0.0 must end in `-beta`. Every push to main also builds a development
+zip. CurseForge and Wago join in once the repo has the `CF_PROJECT_ID` / `WAGO_PROJECT_ID`
+variables and the `CF_API_KEY` / `WAGO_API_TOKEN` secrets.
+
 ## Not yet verified in the game
 
 Testers have run builds in the Forever client: loading, notes, the displays, nicknames, version check
