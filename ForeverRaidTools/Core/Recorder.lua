@@ -19,6 +19,15 @@ local TEXT_ON = "Boss pulls in raids are recorded for the built-in boss times (%
 local TEXT_OFF = "Boss pulls are no longer recorded (%d saved)."
 
 local pull, seen, ticker, lastHealth
+local events = CreateFrame("Frame")
+
+-- Casts and chat are only listened to during a recorded pull; they fire constantly in a raid.
+local function Watch(on)
+    local Set = on and events.RegisterEvent or events.UnregisterEvent
+    for event in pairs(CAST_EVENTS) do Set(events, event) end
+    for event in pairs(CHAT_EVENTS) do Set(events, event) end
+    if C_EncounterTimeline then Set(events, "ENCOUNTER_TIMELINE_EVENT_ADDED") end
+end
 
 -- A value the game hides from addons is written as "?".
 local function Plain(value)
@@ -53,10 +62,12 @@ local function Start(encounterID, name)
     pull = { enc = encounterID, name = name, date = time(), started = GetTime(), lines = {} }
     seen, lastHealth = {}, nil
     ticker = C_Timer.NewTicker(HEALTH_EVERY, Health)
+    Watch(true)
 end
 
 local function Finish(success)
     if not pull then return end
+    Watch(false)
     ticker:Cancel()
     pull.success, pull.length = success, math.floor(GetTime() - pull.started)
     pull.started = nil
@@ -66,7 +77,6 @@ local function Finish(success)
     pull = nil
 end
 
-local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "ENCOUNTER_START" then
         Start(...)
@@ -104,7 +114,4 @@ RT.OnReady(function()
     if db.recording == nil then db.recording = true end
     events:RegisterEvent("ENCOUNTER_START")
     events:RegisterEvent("ENCOUNTER_END")
-    for event in pairs(CAST_EVENTS) do events:RegisterEvent(event) end
-    for event in pairs(CHAT_EVENTS) do events:RegisterEvent(event) end
-    if C_EncounterTimeline then events:RegisterEvent("ENCOUNTER_TIMELINE_EVENT_ADDED") end
 end)

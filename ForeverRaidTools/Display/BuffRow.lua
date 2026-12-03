@@ -27,7 +27,7 @@ local PREVIEW = {
     { item = D.SCROLLS[4].items[4], count = 2 }, { raid = true, count = 3 },
 }
 
-local frame, popup, pending, held
+local frame, popup, pending
 local wakeTimer, wakeDue
 local rangeTicker, rangeList
 local sentGUID, sentSpell, sentAt, sentSelf
@@ -378,20 +378,23 @@ end
 local function OnEvent(_, event, unit, arg2, arg3, arg4)
     if event == "UNIT_SPELLCAST_SENT" then return Sent(arg2, arg3, arg4) end
     local spellID = arg3
-    if event == "UNIT_AURA" then R.AurasChanged(not Secret(unit) and unit or nil) end
-    if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED" then
-        R.AurasChanged()
+    if event == "PLAYER_ENTERING_WORLD" then
+        R.ForgetBags()
+        return Apply()
     end
+    if event == "PLAYER_REGEN_ENABLED" then return Apply() end
+    if event == "UNIT_AURA" then R.AurasChanged(not Secret(unit) and unit or nil) end
+    if event == "GROUP_ROSTER_UPDATE" then R.AurasChanged() end
     if event == "UNIT_AURA" and (InCombatLockdown() or Secret(unit)
         or not (GROUP_UNIT[unit] or unit == "target" and R.WatchesTarget())) then return end
     if event == "PLAYER_REGEN_DISABLED" then
+        events:UnregisterEvent("UNIT_AURA")
         StopRange()
         HideMenu()
         FadeTarget()
         return
     end
-    if event == "PLAYER_REGEN_ENABLED" and held then return Apply() end
-    if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_ENTERING_WORLD" then R.ForgetBags() end
+    if event == "BAG_UPDATE_DELAYED" then R.ForgetBags() end
     if event == "ITEM_DATA_LOAD_RESULT" then
         if not R.Requested(unit) then return end
         R.ForgetBags()
@@ -405,7 +408,10 @@ local function OnEvent(_, event, unit, arg2, arg3, arg4)
     Queue()
 end
 
+-- Outside raids the row is always empty, so only zoning is watched there.
 local function Listen()
+    events:RegisterEvent("PLAYER_ENTERING_WORLD")
+    if not RT.InRaidInstance() then return end
     R.AurasChanged()
     if S.Get("raidBuffs") or R.WatchesTanks() then
         events:RegisterEvent("UNIT_AURA")
@@ -423,7 +429,6 @@ local function Listen()
     end
     events:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
     events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-    events:RegisterEvent("PLAYER_ENTERING_WORLD")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
     events:RegisterEvent("PLAYER_REGEN_DISABLED")
     events:RegisterEvent("SPELLS_CHANGED")
@@ -434,13 +439,9 @@ end
 -- The row holds secure buttons, so it is only built, moved and shown out of combat.
 function Apply()
     if InCombatLockdown() then
-        if R.On() or frame and frame:IsShown() then
-            held = true
-            events:RegisterEvent("PLAYER_REGEN_ENABLED")
-        end
+        if R.On() or frame and frame:IsShown() then events:RegisterEvent("PLAYER_REGEN_ENABLED") end
         return
     end
-    held = nil
     HideMenu()
     events:UnregisterAllEvents()
     StopWake()
