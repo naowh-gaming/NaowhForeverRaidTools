@@ -18,7 +18,7 @@ local TEXT_YOURS = "Your group: %s   (you kick %s of %d)"
 local TEXT_NOT_IN = "You are not in any rotation in the loaded reminders."
 
 local GROUPS = {
-    { title = "INTERRUPT DISPLAY", note = "Runs during raid boss fights. Move it with Move displays.", rows = {
+    { title = "INTERRUPT DISPLAY", note = "Runs during raid boss fights. Move it with Size and Move.", rows = {
         { "toggle", "enabled", "Show whose kick it is" },
         { "dropdown", "unit", "Count casts on", { "Target", "Focus", "Boss 1" } },
         { "toggle", "speak", "Say \"Kick\" on my turn" },

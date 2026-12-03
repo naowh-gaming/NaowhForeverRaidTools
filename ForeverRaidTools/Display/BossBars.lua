@@ -1,4 +1,4 @@
--- BossBars.lua: the game's boss timeline drawn as bars in raids; a bar close to firing moves to the emphasized display. The game's own timeline is hidden through its overrideViewType attribute, which Blizzard reads so an addon can replace it.
+-- BossBars.lua: the game's boss timeline drawn as bars; a bar close to firing moves to the emphasized display. The game's own timeline is hidden through its overrideViewType attribute, which Blizzard reads so an addon can replace it.
 local _, RT = ...
 
 local BossBars = {}
@@ -7,12 +7,13 @@ RT.BossBars = BossBars
 local Display, Media = RT.Display, RT.Media
 
 local TICK = 0.1
-local DECIMALS_UNDER = 3
 local TEXT_INSET = 6
-local ICON_CROP = 0.08
 local HANDLE_HEIGHT = 22
 local PAUSED_ALPHA = 0.5
-local BACK = { 0.031, 0.035, 0.047, 0.8 }
+local BACK_ALPHA = 0.8
+local MARK_INSET, MARK_GAP = 3, 2
+local ROLE_ICONS, OTHER_ICONS = 128 + 256 + 512, 1 + 2 + 4 + 8 + 16 + 32 + 64
+local OUTLINES = { None = "", Thin = "OUTLINE", Thick = "THICKOUTLINE" }
 local STORE = { BossBar = "bossBar", BossEmph = "bossEmph" }
 local SAMPLES = {
     { kind = "BossBar", name = "Flame Wave", left = 24, fill = 0.55, icon = "Interface\\Icons\\Spell_Fire_FlameBolt" },
@@ -23,72 +24,122 @@ local SAMPLES = {
 
 local events = CreateFrame("Frame")
 local shown, pool, samples, seen = {}, {}, {}, {}
+-- Per timeline event, so a restyle that rebuilds the bars does not replay their cues.
+local counted, sounded = {}, {}
 local lists = { BossBar = {}, BossEmph = {} }
 local sinceTick = 0
-local inRaid = false
+local inRaid, testPull, testing = false, false, false
+local testTicker
 
-local function TimeText(left)
+local function Look()
+    return RT.Settings().bossBar
+end
+
+local function TimeText(left, under)
     if left <= 0 then return "" end
-    if left < DECIMALS_UNDER then return ("%.1f"):format(left) end
+    if left < (under or Look().decimals) then return ("%.1f"):format(left) end
     if left < 60 then return tostring(math.ceil(left)) end
     return ("%d:%02d"):format(math.floor(left / 60), math.floor(left % 60))
 end
 
 BossBars.TimeText = TimeText
 
+function BossBars.Abilities()
+    return RT.DB().bossAbilities
+end
+
+local function Ability(spellID)
+    if spellID == nil or issecretvalue(spellID) then return nil end
+    return BossBars.Abilities()[spellID]
+end
+
 local function NewBar()
     local f = CreateFrame("Frame")
     f.border = Display.Border(f)
     f.icon = f:CreateTexture(nil, "ARTWORK")
-    f.icon:SetPoint("TOPLEFT")
-    f.icon:SetPoint("BOTTOMLEFT")
-    f.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
     f.bar = CreateFrame("StatusBar", nil, f)
     f.back = f.bar:CreateTexture(nil, "BACKGROUND")
     f.back:SetAllPoints()
-    f.back:SetColorTexture(BACK[1], BACK[2], BACK[3], BACK[4])
     f.time = f.bar:CreateFontString(nil, "OVERLAY")
+    f.time:SetPoint("LEFT", TEXT_INSET, 0)
     f.time:SetPoint("RIGHT", -TEXT_INSET, 0)
+    f.time:SetWordWrap(false)
     f.name = f.bar:CreateFontString(nil, "OVERLAY")
     f.name:SetPoint("LEFT", TEXT_INSET, 0)
-    f.name:SetPoint("RIGHT", f.time, "LEFT", -TEXT_INSET, 0)
-    f.name:SetJustifyH("LEFT")
     f.name:SetWordWrap(false)
+    f.marks = {}
+    for i = 1, 4 do
+        f.marks[i] = f.bar:CreateTexture(nil, "OVERLAY")
+        f.marks[i]:SetAlpha(0)
+    end
     return f
 end
 
-local function Style(f, kind)
-    local style = RT.Settings()[STORE[kind]]
-    local font, ink, fill = Media.Font(style.font), style.ink, style.fill
-    f:SetParent(Display.Anchor(kind))
-    f:SetSize(style.width, style.height)
+local function Style(f, kind, anchorKind)
+    local style, look = RT.Settings()[STORE[kind]], Look()
+    local font, ink, fill, back = Media.Font(style.font), style.ink, f.colour or style.fill, look.back
+    local flags = OUTLINES[look.outline]
+    if look.mono then flags = flags == "" and "MONOCHROME" or flags .. ", MONOCHROME" end
+    flags = Media.Flags(flags, style.slug)
+    local h, gap, crop = style.height, look.iconGap, look.zoom / 100
+    f:SetParent(Display.Anchor(anchorKind))
+    f:SetSize(style.width, h)
     f.border:SetStyle(style.borderStyle)
     f.border:SetShown(style.border)
     f.icon:SetShown(style.icon)
-    f.icon:SetWidth(style.height)
+    f.icon:SetSize(h, h)
+    f.icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
+    f.icon:ClearAllPoints()
     f.bar:ClearAllPoints()
-    f.bar:SetPoint("TOPLEFT", style.icon and style.height or 0, 0)
-    f.bar:SetPoint("BOTTOMRIGHT")
+    local room = style.icon and h + gap or 0
+    if look.iconSide == "Right" then
+        f.icon:SetPoint("TOPRIGHT")
+        f.bar:SetPoint("TOPLEFT")
+        f.bar:SetPoint("BOTTOMRIGHT", -room, 0)
+    else
+        f.icon:SetPoint("TOPLEFT")
+        f.bar:SetPoint("TOPLEFT", room, 0)
+        f.bar:SetPoint("BOTTOMRIGHT")
+    end
     f.bar:SetStatusBarTexture(Media.Texture(style.texture))
     f.bar:SetStatusBarColor(fill.r, fill.g, fill.b)
-    f.name:SetFont(font, style.size, "OUTLINE")
-    f.time:SetFont(font, style.size, "OUTLINE")
+    f.back:SetColorTexture(back.r, back.g, back.b, BACK_ALPHA)
+    f.name:SetFont(font, style.size, flags)
+    f.time:SetFont(font, style.size, flags)
     f.name:SetTextColor(ink.r, ink.g, ink.b)
     f.time:SetTextColor(ink.r, ink.g, ink.b)
+    f.name:SetShown(look.showName)
+    f.time:SetShown(look.showTime)
+    f.name:SetJustifyH(look.nameAlign:upper())
+    f.time:SetJustifyH(look.timeAlign:upper())
+    local mark = h - MARK_INSET * 2
+    for i = 1, 4 do
+        f.marks[i]:SetSize(mark, mark)
+        f.marks[i]:ClearAllPoints()
+        f.marks[i]:SetPoint("RIGHT", f.bar, "RIGHT", -(TEXT_INSET + style.size * 2 + (i - 1) * (mark + MARK_GAP)), 0)
+    end
+    f.name:SetPoint("RIGHT", f.marks[4], "LEFT", -MARK_GAP, 0)
     f.kind = kind
 end
 
 local function Place(kind)
     local list, style, anchor = lists[kind], RT.Settings()[STORE[kind]], Display.Anchor(kind)
+    local limit = kind == "BossBar" and Look().limit or #list
+    local y = 0
     for i = 1, #list do
-        local f, step = list[i], (i - 1) * (style.height + style.spacing)
+        local f = list[i]
         f:ClearAllPoints()
-        if style.grow == "Up" then
-            f:SetPoint("BOTTOM", anchor, "TOP", 0, HANDLE_HEIGHT + step)
+        if i > limit then
+            f:Hide()
         else
-            f:SetPoint("TOP", anchor, "TOP", 0, -step)
+            if style.grow == "Up" then
+                f:SetPoint("BOTTOM", anchor, "TOP", 0, HANDLE_HEIGHT + y)
+            else
+                f:SetPoint("TOP", anchor, "TOP", 0, -y)
+            end
+            y = y + f:GetHeight() + style.spacing
+            f:Show()
         end
-        f:Show()
     end
 end
 
@@ -97,38 +148,85 @@ local function Release(id)
     shown[id] = nil
     f:Hide()
     f.bar:SetMinMaxValues(0, 0)
+    f.ability, f.colour, f.place = nil, nil, nil
+    for i = 1, 4 do f.marks[i]:SetAlpha(0) end
     pool[#pool + 1] = f
 end
 
+local function Indicators(f, id)
+    local look = Look()
+    local roles = look.roleIcons and ROLE_ICONS or 0
+    local other = look.dangerIcons and OTHER_ICONS or 0
+    C_EncounterTimeline.SetEventIconTextures(id, roles, { f.marks[1], f.marks[2] })
+    C_EncounterTimeline.SetEventIconTextures(id, other, { f.marks[3], f.marks[4] })
+end
+
+local function Cue(f, id, left, emphAt)
+    local ability = f.ability
+    if not ability then return end
+    if ability.countdown and left > 0 and left <= ability.countdown then
+        local n = math.ceil(left)
+        if n ~= counted[id] then
+            counted[id] = n
+            Display.Count(n)
+        end
+    end
+    if ability.sound and not sounded[id] and left <= emphAt then
+        sounded[id] = true
+        Display.PlaySound(ability.sound)
+    end
+end
+
 function BossBars.Update()
-    local emph = RT.Settings().bossEmph
-    local ids = C_EncounterTimeline.GetSortedEventList()
+    local emph, look = RT.Settings().bossEmph, Look()
+    -- Forever puts events on the Indeterminate track, which the default filter treats as hidden.
+    local ids = C_EncounterTimeline.GetSortedEventList(nil, nil, true, false)
     wipe(lists.BossBar)
     wipe(lists.BossEmph)
     wipe(seen)
     for i = 1, #ids do
         local id = ids[i]
         local left = C_EncounterTimeline.GetEventTimeRemaining(id)
-        local kind = emph.enabled and left <= emph.at and "BossEmph" or "BossBar"
         local f = shown[id]
+        local info
         if not f then
-            f = table.remove(pool) or NewBar()
-            Style(f, kind)
-            local info = C_EncounterTimeline.GetEventInfo(id)
-            f.name:SetText(info.spellName)
-            f.icon:SetTexture(info.iconFileID)
-            f.bar:SetTimerDuration(C_EncounterTimeline.GetEventTimer(id), Enum.StatusBarInterpolation.Immediate, Enum.StatusBarTimerDirection.RemainingTime)
-            shown[id] = f
-        elseif f.kind ~= kind then
-            Style(f, kind)
+            info = C_EncounterTimeline.GetEventInfo(id)
         end
-        f.time:SetText(TimeText(left))
-        f:SetAlpha(C_EncounterTimeline.GetEventState(id) == Enum.EncounterTimelineEventState.Paused and PAUSED_ALPHA or 1)
-        seen[id] = true
-        lists[kind][#lists[kind] + 1] = f
+        local ability = f and f.ability or (info and Ability(info.spellID))
+        if not (ability and ability.off) then
+            local emphasized = emph.enabled and not (ability and ability.noEmph) and left <= emph.at
+            local kind = emphasized and "BossEmph" or "BossBar"
+            local place = emphasized and emph.move and "BossEmph" or "BossBar"
+            if not f then
+                f = table.remove(pool) or NewBar()
+                f.ability = ability
+                f.colour = ability and ability.colour
+                Style(f, kind, place)
+                f.name:SetText(info.spellName)
+                f.icon:SetTexture(info.iconFileID)
+                f.bar:SetTimerDuration(C_EncounterTimeline.GetEventTimer(id), Enum.StatusBarInterpolation.Immediate,
+                    look.fillUp and Enum.StatusBarTimerDirection.ElapsedTime or Enum.StatusBarTimerDirection.RemainingTime)
+                Indicators(f, id)
+                shown[id] = f
+            elseif f.kind ~= kind or f.place ~= place then
+                Style(f, kind, place)
+            end
+            f.place = place
+            f.time:SetText(TimeText(left))
+            f:SetAlpha(C_EncounterTimeline.GetEventState(id) == Enum.EncounterTimelineEventState.Paused and PAUSED_ALPHA or 1)
+            Cue(f, id, left, emph.at)
+            seen[id] = true
+            lists[place][#lists[place] + 1] = f
+        end
     end
     for id in pairs(shown) do
         if not seen[id] then Release(id) end
+    end
+    for id in pairs(counted) do
+        if not seen[id] then counted[id] = nil end
+    end
+    for id in pairs(sounded) do
+        if not seen[id] then sounded[id] = nil end
     end
     Place("BossBar")
     Place("BossEmph")
@@ -146,11 +244,11 @@ local function ShowSamples()
         local sample = SAMPLES[i]
         local f = samples[i] or NewBar()
         samples[i] = f
-        Style(f, sample.kind)
+        Style(f, sample.kind, sample.kind)
         f.name:SetText(sample.name)
         f.icon:SetTexture(sample.icon)
         f.bar:SetMinMaxValues(0, 1)
-        f.bar:SetValue(sample.fill)
+        f.bar:SetValue(Look().fillUp and 1 - sample.fill or sample.fill)
         f.time:SetText(TimeText(sample.left))
         f:SetAlpha(1)
         lists[sample.kind][#lists[sample.kind] + 1] = f
@@ -169,7 +267,7 @@ local function OnUpdate(_, elapsed)
 end
 
 local function Active()
-    return RT.Settings().bossBar.enabled and inRaid
+    return Look().enabled and (inRaid or testPull or testing)
 end
 
 local function Start()
@@ -181,13 +279,15 @@ end
 local function Stop()
     events:SetScript("OnUpdate", nil)
     for id in pairs(shown) do Release(id) end
+    wipe(counted)
+    wipe(sounded)
 end
 
 local function UpdateBlizzard()
     -- Blizzard_EncounterTimeline loads only for the standard game type, so some Forever clients have no timeline frame.
     if not EncounterTimeline then return end
-    local S = RT.Settings().bossBar
-    local want = S.enabled and S.hideBlizzard and inRaid and Enum.EncounterTimelineViewType.None or nil
+    local S = Look()
+    local want = S.enabled and S.hideBlizzard and (inRaid or testPull or testing) and Enum.EncounterTimelineViewType.None or nil
     if EncounterTimeline:GetAttribute("overrideViewType") == want then return end
     EncounterTimeline:SetAttribute("overrideViewType", want)
     if want then
@@ -199,13 +299,35 @@ end
 
 local function Apply()
     UpdateBlizzard()
-    for _, f in pairs(shown) do f.kind = nil end
+    for id in pairs(shown) do Release(id) end
     if not Active() then
         Stop()
     elseif C_EncounterTimeline.HasAnyEvents() then
         Start()
     end
     if Display.IsUnlocked() and not next(shown) then ShowSamples() end
+end
+
+function BossBars.IsTesting()
+    return testing
+end
+
+function BossBars.Test()
+    if testing then
+        testTicker:Cancel()
+        C_EncounterTimeline.CancelEditModeEvents()
+        testing = false
+        Apply()
+        RT.Fire("BossBarsTest", false)
+        return
+    end
+    testing = true
+    Apply()
+    testTicker = C_Timer.NewTicker(C_EncounterTimeline.AddEditModeEvents(), function()
+        C_EncounterTimeline.AddEditModeEvents()
+    end)
+    Start()
+    RT.Fire("BossBarsTest", true)
 end
 
 events:SetScript("OnEvent", function(_, event)
@@ -218,6 +340,15 @@ events:SetScript("OnEvent", function(_, event)
 end)
 
 RT.Listen("SettingsChanged", Apply)
+RT.Listen("TestPullStarted", function()
+    testPull = true
+    Apply()
+end)
+RT.Listen("TestEnded", function()
+    if not testPull then return end
+    testPull = false
+    Apply()
+end)
 RT.Listen("ProfileChanged", Apply)
 RT.Listen("Unlocked", function(unlocked)
     if unlocked and not next(shown) then ShowSamples() else HideSamples() end

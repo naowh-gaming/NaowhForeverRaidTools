@@ -4,7 +4,9 @@ local _, RT = ...
 local Alerts = {}
 RT.Alerts = Alerts
 
-local TYPES = { text = "Text", bar = "Bar", icon = "Icon" }
+local TYPES = { text = "Text", bar = "Bar", icon = "Icon", circle = "Circle" }
+-- Warrior Taunt, Druid Growl, Paladin Righteous Defense and Hand of Reckoning.
+local TAUNTS = { 355, 6795, 31789, 62124 }
 local ALERT_TAG = "alert"
 local NEW_NAME = "New reminder"
 local COPY_SUFFIX = " copy"
@@ -47,7 +49,8 @@ end
 function Alerts.Times(text)
     local times = {}
     for n in (text or ""):gmatch("[^,%s]+") do
-        local time = tonumber(n)
+        local m, s = n:match("^(%d+):(%d+%.?%d*)$")
+        local time = m and m * 60 + s or tonumber(n)
         if time and time >= 0 then times[#times + 1] = time end
     end
     table.sort(times)
@@ -58,18 +61,84 @@ function Alerts.TimesText(times)
     return table.concat(times, ", ")
 end
 
+local function PhaseTimesText(phaseTimes)
+    local parts = {}
+    for phase, times in pairs(phaseTimes) do
+        if #times > 0 then parts[#parts + 1] = phase .. "=" .. table.concat(times, ",") end
+    end
+    table.sort(parts)
+    return table.concat(parts, "/")
+end
+
+local function PhaseTimes(text)
+    local out = {}
+    for phase, times in (text or ""):gmatch("(%d+)=([^/]*)") do out[tonumber(phase)] = Alerts.Times(times) end
+    return out
+end
+
+local function Phases(text)
+    local phases = {}
+    for _, n in ipairs(Alerts.Times(text)) do
+        if n >= 1 and n == math.floor(n) then phases[#phases + 1] = n end
+    end
+    if #phases == 0 then phases[1] = 1 end
+    return phases
+end
+
 function Alerts.New()
     return {
         name = NEW_NAME, group = "", enabled = true, encounterID = 0, boss = "",
-        type = "Text", text = "", lead = 8,
-        phase = 1, times = {},
-        tts = true, say = "", ttsTimer = 5, countdown = 0,
-        roles = {}, classes = {}, names = "",
+        type = "Text", text = "", lead = 8, sticky = 0, hideTimer = false, hideSwipe = false, ticks = {},
+        taunt = false, glow = "",
+        phases = { 1 }, times = {}, ownTimes = false, phaseTimes = {},
+        tts = true, say = "", ttsTimer = 5, countdown = 0, sound = "",
+        roles = {}, classes = {}, specs = {}, names = "",
     }
 end
 
+function Alerts.Upgrade(alert)
+    if alert.phase then
+        alert.phases = { alert.phase }
+        alert.phase = nil
+    end
+    for key, value in pairs(Alerts.New()) do
+        if alert[key] == nil then alert[key] = value end
+    end
+end
+
+function Alerts.TimesFor(alert, phase)
+    if alert.ownTimes then return alert.phaseTimes[phase] or {} end
+    return alert.times
+end
+
+-- Fills the trigger times from a note's placed casts of the ability (timings.casts, row = spell ID).
+function Alerts.SetCastTimes(alert, casts, spellID)
+    local key, byPhase, phases = tostring(spellID), {}, {}
+    for _, cast in ipairs(casts) do
+        if cast.row == key then
+            if not byPhase[cast.phase] then
+                byPhase[cast.phase] = {}
+                phases[#phases + 1] = cast.phase
+            end
+            table.insert(byPhase[cast.phase], cast.time)
+        end
+    end
+    if #phases == 0 then return end
+    table.sort(phases)
+    for _, times in pairs(byPhase) do table.sort(times) end
+    alert.phases = phases
+    if #phases == 1 and phases[1] == 1 then
+        alert.times = byPhase[1]
+    else
+        alert.ownTimes, alert.phaseTimes = true, byPhase
+    end
+end
+
+local function ColourText(c)
+    return c and ("%s %s %s"):format(c.r, c.g, c.b) or ""
+end
+
 function Alerts.Line(alert)
-    local c = alert.colour
     local parts = {
         "alert:" .. Clean(alert.name),
         "enc:" .. alert.encounterID,
@@ -80,15 +149,28 @@ function Alerts.Line(alert)
         "text:" .. Clean(alert.text),
         "spell:" .. (alert.spellID or ""),
         "lead:" .. alert.lead,
-        "colour:" .. (c and ("%s %s %s"):format(c.r, c.g, c.b) or ""),
-        "ph:" .. alert.phase,
+        "colour:" .. ColourText(alert.colour),
+        "ink:" .. ColourText(alert.ink),
+        "sticky:" .. alert.sticky,
+        "notimer:" .. (alert.hideTimer and 1 or 0),
+        "noswipe:" .. (alert.hideSwipe and 1 or 0),
+        "ticks:" .. table.concat(alert.ticks, ","),
+        "listicon:" .. (alert.listIcon or ""),
+        "taunt:" .. (alert.taunt and 1 or 0),
+        "glow:" .. Clean(alert.glow),
+        "glowcolour:" .. ColourText(alert.glowColour),
+        "ph:" .. table.concat(alert.phases, ","),
         "times:" .. table.concat(alert.times, ","),
+        "own:" .. (alert.ownTimes and 1 or 0),
+        "ptimes:" .. PhaseTimesText(alert.phaseTimes),
         "tts:" .. (alert.tts and 1 or 0),
         "say:" .. Clean(alert.say),
         "ttsat:" .. alert.ttsTimer,
         "count:" .. alert.countdown,
+        "sound:" .. Clean(alert.sound),
         "roles:" .. SetText(alert.roles),
         "classes:" .. SetText(alert.classes),
+        "specs:" .. SetText(alert.specs),
         "names:" .. Clean(alert.names),
     }
     return table.concat(parts, ";") .. ";"
@@ -112,8 +194,21 @@ function Alerts.Parse(line)
     alert.spellID = tonumber(fields.spell)
     alert.lead = tonumber(fields.lead) or alert.lead
     alert.colour = Colour(fields.colour)
-    alert.phase = tonumber(fields.ph) or 1
+    alert.ink = Colour(fields.ink)
+    alert.sticky = tonumber(fields.sticky) or 0
+    alert.hideTimer = fields.notimer == "1"
+    alert.hideSwipe = fields.noswipe == "1"
+    alert.ticks = Alerts.Times(fields.ticks)
+    alert.listIcon = tonumber(fields.listicon)
+    alert.taunt = fields.taunt == "1"
+    alert.glow = fields.glow or ""
+    alert.glowColour = Colour(fields.glowcolour)
+    alert.phases = Phases(fields.ph)
     alert.times = Alerts.Times(fields.times)
+    alert.ownTimes = fields.own == "1"
+    alert.phaseTimes = PhaseTimes(fields.ptimes)
+    alert.sound = fields.sound or ""
+    alert.specs = Set(fields.specs)
     alert.tts = fields.tts ~= "0"
     alert.say = fields.say or ""
     alert.ttsTimer = tonumber(fields.ttsat) or alert.ttsTimer
@@ -130,6 +225,7 @@ function Alerts.Loads(alert, me)
         if not (alert.roles[role or ""] or alert.roles[me.range or ""]) then return false end
     end
     if next(alert.classes) and not alert.classes[me.class or ""] then return false end
+    if next(alert.specs) and not alert.specs[me.specID or ""] then return false end
     if alert.names:find("%S") then
         local found = false
         for name in alert.names:gmatch("[^,%s]+") do
@@ -150,21 +246,41 @@ function Alerts.IsFor(alert, boss)
     return boss.encounter > 0 and alert.encounterID == boss.encounter
 end
 
-function Alerts.Reminder(alert, time)
+local function Taunt()
+    for _, id in ipairs(TAUNTS) do
+        if IsPlayerSpell(id) then return id end
+    end
+end
+
+local function Words(text)
+    local words = {}
+    for word in text:gmatch("[^,%s]+") do words[#words + 1] = word end
+    return #words > 0 and words or nil
+end
+
+function Alerts.Reminder(alert, time, phase)
     local text = alert.text ~= "" and alert.text or nil
     if not (text or alert.spellID) then text = alert.name end
     return {
         encounterID = Alerts.Encounter(alert),
         time = time,
-        phase = alert.phase,
+        phase = phase or alert.phases[1],
         tag = ALERT_TAG,
         text = text,
-        spellID = alert.spellID,
+        spellID = alert.taunt and Taunt() or alert.spellID,
         dur = alert.lead,
+        sticky = alert.sticky,
+        hideTimer = alert.hideTimer,
+        hideSwipe = alert.hideSwipe,
+        ticks = alert.type == "Bar" and #alert.ticks > 0 and alert.ticks or nil,
         tts = alert.tts and (alert.say ~= "" and alert.say or true) or false,
         ttsTimer = alert.ttsTimer,
         countdown = alert.countdown,
+        sound = alert.sound ~= "" and alert.sound or nil,
+        glowUnits = Words(alert.glow),
+        glowColour = alert.glowColour,
         colour = alert.colour,
+        ink = alert.ink,
         display = alert.type,
     }
 end
@@ -203,7 +319,10 @@ function Alerts.For(encounterID, me)
     for i = 1, #list do
         local alert = list[i]
         if alert.enabled and Alerts.Encounter(alert) == encounterID and Alerts.Loads(alert, me) then
-            for t = 1, #alert.times do reminders[#reminders + 1] = Alerts.Reminder(alert, alert.times[t]) end
+            for _, phase in ipairs(alert.phases) do
+                local times = Alerts.TimesFor(alert, phase)
+                for t = 1, #times do reminders[#reminders + 1] = Alerts.Reminder(alert, times[t], phase) end
+            end
         end
     end
     return reminders
@@ -226,3 +345,7 @@ function Alerts.Import(text)
     end
     return count, last
 end
+
+RT.OnReady(function()
+    for _, alert in ipairs(Alerts.List()) do Alerts.Upgrade(alert) end
+end)

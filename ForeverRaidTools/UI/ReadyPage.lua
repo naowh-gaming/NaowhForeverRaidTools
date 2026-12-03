@@ -21,7 +21,7 @@ local GROUPS = {
         { "toggle", "repair", "Low durability" },
         { "slider", "repairBelow", "Warn below (%)", 5, 100, 5 },
     } },
-    { title = "TEXT DISPLAY", store = "notice", note = "Move it with Move displays.", rows = {
+    { title = "TEXT DISPLAY", store = "notice", note = "Move it with Size and Move.", rows = {
         { "font", "font", "Font" },
         { "slider", "size", "Font size", 10, 40, 1 },
         { "colour", "colour", "Text colour" },

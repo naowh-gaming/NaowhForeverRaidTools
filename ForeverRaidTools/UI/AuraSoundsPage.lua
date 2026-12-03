@@ -26,6 +26,7 @@ local TEXT_SPELL_ID, TEXT_EVENT, TEXT_SOUND, TEXT_THROTTLE = "SPELL ID", "WHEN",
 local TEXT_ADD, TEXT_REMOVE, TEXT_PLAY, TEXT_IMPORT, TEXT_EXPORT, TEXT_DONE = "Add", "Remove", "Play", "Import", "Export", "Done"
 local TEXT_NONE = "No aura sounds yet. Type a spell ID below, pick a sound and press Add."
 local TEXT_ROW = "%s  (%d)"
+local TEXT_BOSS = "%s  -  %s"
 local TEXT_SPELL = "Spell %d"
 local TEXT_SECONDS = "%d s"
 local TEXT_COUNT = "%d to %d of %d"
@@ -55,7 +56,8 @@ local function Render()
         if entry then
             local state = STATE[AuraSounds.Status(entry)]
             row.entry = entry
-            row.name:SetText(TEXT_ROW:format(C_Spell.GetSpellName(entry.spellID) or TEXT_SPELL:format(entry.spellID), entry.spellID))
+            local name = TEXT_ROW:format(C_Spell.GetSpellName(entry.spellID) or TEXT_SPELL:format(entry.spellID), entry.spellID)
+            row.name:SetText(entry.boss and TEXT_BOSS:format(entry.boss, name) or name)
             row.event:SetText(entry.event)
             row.sound:SetText(entry.sound)
             row.throttle:SetText(TEXT_SECONDS:format(entry.throttle))

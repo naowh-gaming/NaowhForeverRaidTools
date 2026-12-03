@@ -18,9 +18,9 @@ local TEXT_CONFIRM_DELETE = "Delete the display \"%s\"?"
 local TEXT_NONE = "No displays yet. Press New display: it starts as your own debuffs."
 local TEXT_OFF = "OFF"
 local TEXT_TOO_MANY = "Only the first %d displays are listed."
-local TEXT_LIMITS = "Place a display with Move displays in the title bar, then drag its yellow box.\n\n"
+local TEXT_LIMITS = "Place a display with Size and Move in the title bar, then drag its yellow box.\n\n"
     .. "A rule of the game: a debuff on you or on another friendly player cannot be picked by spell ID. "
-    .. "Leave Spell IDs empty to show every debuff. Spell IDs do work for buffs, and for debuffs on an enemy."
+    .. "Leave Spell IDs empty to show every debuff, or show Boss debuffs. Spell IDs do work for buffs, and for debuffs on an enemy."
 
 local selected
 local edit = { listeners = {} }
@@ -44,7 +44,7 @@ local EDITOR = {
         { "text", "name", "Name" },
         { "toggle", "enabled", "Use this display" },
         { "dropdown", "unit", "Whose auras", { "Player", "Target", "Focus" } },
-        { "dropdown", "kind", "Show", { "Debuffs", "Buffs" } },
+        { "dropdown", "kind", "Show", { "Debuffs", "Buffs", "Boss debuffs" } },
         { "toggle", "mine", "Only the ones I cast" },
         { "text", "spellIDs", "Spell IDs, with commas" },
     } },

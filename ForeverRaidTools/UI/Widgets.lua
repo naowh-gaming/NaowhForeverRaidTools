@@ -16,6 +16,7 @@ local RULE = { T.line.r, T.line.g, T.line.b }
 local INK = { T.fg.r, T.fg.g, T.fg.b }
 local MUTE = { T.muted.r, T.muted.g, T.muted.b }
 local AIR = { T.accent.r, T.accent.g, T.accent.b }
+local SOFT = { T.accentSoft.r, T.accentSoft.g, T.accentSoft.b }
 local AIR_INK = STUDIO
 
 local BUTTON_HEIGHT, BUTTON_PAD = 26, 22
@@ -30,6 +31,9 @@ local CONFIRM_WIDTH, CONFIRM_HEIGHT = 360, 120
 local TEXT_CONFIRM, TEXT_CANCEL = "Confirm", "Cancel"
 local MENU_ROW, MENU_ROWS, MENU_EDGE, MENU_INSET, MENU_GAP, MENU_MIN_WIDTH = 22, 10, 1, 8, 2, 150
 local MENU_BAR, MENU_THUMB = 8, 28
+local LIFT_ALPHA, SHEEN_ALPHA = 0.05, 0.08
+local ROCK = "Interface\\FrameGeneral\\UI-Background-Rock"
+local ROCK_SHADE, ROCK_ALPHA = 0.55, 0.5
 local TEXT_MENU_ARROW = "v"
 
 UI.STUDIO, UI.PANEL, UI.PANEL2, UI.RAISED, UI.RULE = STUDIO, PANEL, PANEL2, RAISED, RULE
@@ -42,12 +46,58 @@ UI.PAD, UI.GAP = 14, 6
 UI.BUTTON_HEIGHT, UI.SCROLL_BAR = BUTTON_HEIGHT, SCROLL_BAR
 UI.HEAD_SIZE, UI.TITLE_SIZE, UI.BODY_SIZE, UI.SMALL_SIZE = 22, 16, BODY_SIZE, SMALL_SIZE
 
+local function Grain(f, sublevel)
+    local grain = f:CreateTexture(nil, "BACKGROUND", nil, sublevel or 1)
+    grain:SetAllPoints()
+    grain:SetTexture(ROCK, "REPEAT", "REPEAT")
+    grain:SetHorizTile(true)
+    grain:SetVertTile(true)
+    grain:SetVertexColor(ROCK_SHADE, ROCK_SHADE, ROCK_SHADE, ROCK_ALPHA)
+    return grain
+end
+UI.Grain = Grain
+
+local function Lift(f, see)
+    if not see then Grain(f) end
+    local lift = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+    lift:SetAllPoints()
+    lift:SetColorTexture(1, 1, 1, 1)
+    lift:SetGradient("VERTICAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, LIFT_ALPHA))
+    local sheen = f:CreateTexture(nil, "BACKGROUND", nil, 3)
+    sheen:SetPoint("TOPLEFT", 1, -1)
+    sheen:SetPoint("TOPRIGHT", -1, -1)
+    sheen:SetHeight(1)
+    sheen:SetColorTexture(1, 1, 1, SHEEN_ALPHA)
+    RT.Display.FrameBorder(f)
+    f.lifted = true
+end
+UI.Lift = Lift
+
+-- Panels, rows and popups get the lift and the Pixels Textured border; controls set flat keep their 1px edge,
+-- which shows hover and selection.
 local function Paint(f, bg, edge)
     f:SetBackdrop(BACKDROP)
     f:SetBackdropColor(bg[1], bg[2], bg[3])
     f:SetBackdropBorderColor(edge[1], edge[2], edge[3])
+    if not (f.flat or f.lifted) then Lift(f) end
 end
 UI.Paint = Paint
+
+local Kinds = RT.Shared.Kinds
+local NewCard = Kinds.card.New
+Kinds.card.New = function(view)
+    local card = NewCard(view)
+    Lift(card, true)
+    return card
+end
+
+local settingKind = RT.Shared.Settings.kinds.setting
+local NewSetting = settingKind.New
+settingKind.New = function(view)
+    local row = NewSetting(view)
+    RT.Display.FrameBorder(row)
+    return row
+end
 
 local function Label(parent, size, colour)
     local fs = parent:CreateFontString(nil, "OVERLAY")
@@ -61,6 +111,7 @@ UI.Label = Label
 
 local function Button(parent, text, primary, onClick)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    b.flat = true
     b.label = Label(b, SMALL_SIZE + 1, INK)
     b.label:SetPoint("CENTER")
     b:SetHeight(BUTTON_HEIGHT)
@@ -68,28 +119,32 @@ local function Button(parent, text, primary, onClick)
         self.label:SetText(value:upper())
         if not self.fixed then self:SetWidth(self.label:GetStringWidth() + BUTTON_PAD) end
     end
+    -- Important buttons are Naowh Forever's HUD Editor blue and the rest grey; a pressed or chosen one is the lighter
+    -- blue with a white edge. Dropdowns are buttons drawn as fields.
     function b:SetPrimary(on)
-        Paint(self, on and AIR or RAISED, on and AIR or RULE)
-        if on and not self.shine then
-            self.shine = self:CreateTexture(nil, "BORDER")
-            self.shine:SetPoint("TOPLEFT", 1, -1)
-            self.shine:SetPoint("BOTTOMRIGHT", -1, 1)
-            self.shine:SetColorTexture(1, 1, 1, 1)
-            RT.Gradient(self.shine, T.accent, T.accent2)
-        end
-        if self.shine then self.shine:SetShown(on) end
-        local ink = on and AIR_INK or INK
-        self.label:SetTextColor(ink[1], ink[2], ink[3])
         self.primary = on
+        local fill, edge, ink = RAISED, RAISED, INK
+        if self.field then
+            fill, edge = STUDIO, RULE
+        elseif on then
+            fill, edge, ink = SOFT, INK, AIR_INK
+        elseif self.accent then
+            fill, edge, ink = AIR, AIR, AIR_INK
+        end
+        Paint(self, fill, edge)
+        self.label:SetTextColor(ink[1], ink[2], ink[3])
     end
-    b:SetPrimary(primary)
+    b.accent = primary
+    b:SetPrimary(false)
     b:SetLabel(text)
     b:SetScript("OnEnter", function(self)
-        if not self.primary then self:SetBackdropBorderColor(MUTE[1], MUTE[2], MUTE[3]) end
+        if self.field or not (self.accent or self.primary) then
+            self:SetBackdropBorderColor(MUTE[1], MUTE[2], MUTE[3])
+        else
+            self:SetBackdropColor(SOFT[1], SOFT[2], SOFT[3])
+        end
     end)
-    b:SetScript("OnLeave", function(self)
-        if not self.primary then self:SetBackdropBorderColor(RULE[1], RULE[2], RULE[3]) end
-    end)
+    b:SetScript("OnLeave", function(self) self:SetPrimary(self.primary) end)
     b:SetScript("OnClick", onClick)
     return b
 end
@@ -97,6 +152,7 @@ UI.Button = Button
 
 function UI.Well(parent, multiLine)
     local well = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    well.flat = true
     Paint(well, STUDIO, RULE)
     well:SetHeight(BUTTON_HEIGHT)
     if multiLine then return well end
@@ -250,6 +306,8 @@ function UI.Dropdown(parent, values, defaultLabel, onChange, fontOf)
     local b
     b = Button(parent, defaultLabel or values[1] or "", false, function() OpenMenu(b) end)
     b.fixed = true
+    b.field = true
+    b:SetPrimary(false)
     b.values, b.defaultLabel, b.onChange, b.fontOf = values, defaultLabel, onChange, fontOf
     b.arrow = Label(b, SMALL_SIZE, MUTE)
     b.arrow:SetPoint("RIGHT", -MENU_INSET, 0)
@@ -278,6 +336,7 @@ end
 function UI.Toggle(parent, onChange)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(BOX_SIZE, BOX_SIZE)
+    b.flat = true
     Paint(b, STUDIO, RULE)
     b.mark = b:CreateTexture(nil, "ARTWORK")
     b.mark:SetPoint("TOPLEFT", BOX_INSET, -BOX_INSET)
@@ -354,6 +413,7 @@ end
 function UI.Swatch(parent, onChange)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(SWATCH_WIDTH, BUTTON_HEIGHT - 4)
+    b.flat = true
     function b:SetValue(colour)
         self.value = colour
         Paint(self, { colour.r, colour.g, colour.b }, RULE)

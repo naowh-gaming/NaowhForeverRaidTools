@@ -18,10 +18,16 @@ local GAME_TEXTURES = {
 local NONE = "None"
 local SHAPES = { "Ring", "Disc" }
 local SOLID = "Solid"
-local BORDERS = { SOLID, "Pixels", "Pixels Textured" }
+local BORDERS = { NONE, SOLID, "Pixels", "Pixels Textured" }
+local POSITIONS = { "Center", "Top", "Bottom", "Left", "Right", "Top left", "Top right", "Bottom left", "Bottom right" }
 local NO_NAOWH_GLYPHS = { koKR = true, zhCN = true, zhTW = true }
 
 Media.NAOWH, Media.NONE, Media.SHAPES, Media.SOLID, Media.BORDERS = NAOWH, NONE, SHAPES, SOLID, BORDERS
+Media.POSITIONS = POSITIONS
+
+function Media.Point(position)
+    return (position:upper():gsub(" ", ""))
+end
 
 local function Shared()
     return LibStub and LibStub("LibSharedMedia-3.0", true)
@@ -78,6 +84,12 @@ function Media.Font(name)
     local path = Path(GAME_FONTS, "font", name)
     if path then return path end
     return NO_NAOWH_GLYPHS[GetLocale()] and STANDARD_TEXT_FONT or RT.MEDIA.font
+end
+
+-- SLUG is the client's font flag for vector-drawn text, which stays sharp when scaled.
+function Media.Flags(flags, slug)
+    if not slug then return flags end
+    return flags == "" and "SLUG" or flags .. ", SLUG"
 end
 
 function Media.Texture(name)

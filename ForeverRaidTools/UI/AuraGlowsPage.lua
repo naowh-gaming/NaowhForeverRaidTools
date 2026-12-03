@@ -149,6 +149,7 @@ local function BuildSample()
     sample = CreateFrame("Frame", nil, page, "BackdropTemplate")
     sample:SetSize(SAMPLE_WIDTH, SAMPLE_HEIGHT)
     sample:SetPoint("TOPLEFT", editor, "BOTTOMLEFT", UI.CONTENT_PAD, 0)
+    sample.flat = true
     Paint(sample, RAISED, RAISED)
     local text = Label(sample, UI.SMALL_SIZE + 1, MUTE)
     text:SetPoint("CENTER")

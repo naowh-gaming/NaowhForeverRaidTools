@@ -12,6 +12,7 @@ local MAX_NAME = 40
 local SHARE = { Raid = true, Guild = true, Both = true, Nobody = true }
 local CHOICES = {
     spellDisplay = { Icon = true, Bar = true, Text = true, Circle = true },
+    countVoice = { Naowh = true, ["Text-to-speech"] = true },
     ["text.grow"] = { Down = true, Up = true },
     ["bar.grow"] = { Down = true, Up = true },
     ["icon.grow"] = { Right = true, Left = true, Down = true, Up = true },
@@ -27,10 +28,17 @@ local CHOICES = {
 
 local BORDER_STYLES = {}
 for _, name in ipairs(RT.Media.BORDERS) do BORDER_STYLES[name] = true end
-for _, store in ipairs({ "text", "bar", "icon", "notice", "interrupt", "bossBar", "bossEmph" }) do
+for _, store in ipairs({ "text", "bar", "icon", "notice", "interrupt", "bossBar", "bossEmph", "noteView", "markers" }) do
     CHOICES[store .. ".borderStyle"] = BORDER_STYLES
 end
 CHOICES["tools.breakBorderStyle"] = BORDER_STYLES
+CHOICES["icon.timerAt"] = {}
+for _, name in ipairs(RT.Media.POSITIONS) do CHOICES["icon.timerAt"][name] = true end
+local ALIGN = { Left = true, Center = true, Right = true }
+CHOICES["bossBar.outline"] = { None = true, Thin = true, Thick = true }
+CHOICES["bossBar.nameAlign"], CHOICES["bossBar.timeAlign"] = ALIGN, ALIGN
+CHOICES["bossBar.iconSide"] = { Left = true, Right = true }
+CHOICES["bossBar.grow"], CHOICES["bossEmph.grow"] = { Up = true, Down = true }, { Up = true, Down = true }
 
 CHOICES["general.scale"] = {}
 for _, scale in ipairs(RT.WINDOW_SCALES) do CHOICES["general.scale"][scale] = true end

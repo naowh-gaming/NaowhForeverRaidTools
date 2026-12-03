@@ -5,11 +5,17 @@ local function eq(got, want, what)
     if got ~= want then error(("%s: got %s, want %s"):format(what, tostring(got), tostring(want)), 2) end
 end
 
+local counted, inRaid, leads = {}, false, false
 local env = setmetatable({
     STANDARD_TEXT_FONT = "font",
+    C_PartyInfo = { DoCountdown = function(seconds) counted[#counted + 1] = seconds end },
+    IsInRaid = function() return inRaid end,
     CreateFrame = function() return { SetScript = function() end } end,
 }, { __index = _G })
-local RT = { Display = {}, Comms = {}, Listen = function() end, OnReady = function() end }
+local printed = 0
+local RT = { Display = {}, Comms = {}, Listen = function() end, OnReady = function() end,
+    Settings = function() return { tools = { pullSeconds = 10 } } end,
+    CanLead = function() return leads end, Print = function() printed = printed + 1 end }
 local chunk = assert(loadfile("ForeverRaidTools/Core/RaidTools.lua"))
 setfenv(chunk, env)
 chunk("ForeverRaidTools", RT)
@@ -34,5 +40,20 @@ eq(T.ShouldPromote({ rank = 0, name = "calder dawn", first = "calder" }, names, 
 eq(T.ShouldPromote({ rank = 1, name = "lumiel dawn", first = "lumiel" }, names, officers), false, "already an assistant")
 eq(T.ShouldPromote({ rank = 2, name = "lumiel dawn", first = "lumiel" }, names, officers), false, "the leader")
 eq(T.ShouldPromote({ rank = 0, name = "nobody here", first = "nobody" }, names, officers), false, "someone not listed")
+
+T.Pull("")
+T.Pull("15")
+T.Pull("0")
+eq(table.concat(counted, ","), "10,15,0", "pull: default length, a given length, 0 cancels")
+T.Pull("abc")
+T.Pull("90")
+eq(#counted, 3, "pull: a bad or too long length starts nothing")
+eq(printed, 2, "pull: a bad length prints the usage")
+inRaid = true
+T.Pull("")
+eq(#counted, 3, "pull: in a raid only the leader or an assistant")
+leads = true
+T.Pull("")
+eq(counted[4], 10, "pull: the leader in a raid")
 
 print(("test-raidtools: %d checks passed"):format(checks))

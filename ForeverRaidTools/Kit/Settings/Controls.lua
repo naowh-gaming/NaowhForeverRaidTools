@@ -97,7 +97,7 @@ function Makers.text(row)
 end
 
 function Makers.button(row)
-    return ns.Button(row, "", BUTTON_W, BUTTON_H, function() ButtonClicked(row) end)
+    return ns.Button(row, "", BUTTON_W, BUTTON_H, function() ButtonClicked(row) end, true)
 end
 
 local function SoundValues()

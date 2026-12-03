@@ -1,4 +1,4 @@
-# Forever Raid Tools
+# NF Raid Tools
 
 Raid reminders, boss reminders and boss bars for WoW Forever raids, by Naowh. It is meant to replace a boss mod in raids
 and does nothing in dungeons or the open world.
@@ -46,7 +46,7 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
 | `UI/RaidListWindow.lua` | The small Raid List window (`/raidlist`). |
 | `UI/RaidListPage.lua` | The Raid List tab of Tonight. |
 | `UI/NotesPage.lua` | The Notes section: Shared Notes and Personal Notes. |
-| `UI/Timeline.lua` | The Timeline tab of Bosses: ability rows, phases and reminders on one zoomable axis, and Edit timings. |
+| `UI/Timeline.lua` | The Timeline tab of Notes: ability rows, phases and reminders on one zoomable axis, and Edit timings. |
 | `Core/RaidData.lua` | Forever's raids, bosses and abilities, written by `sync-raids.py`. |
 | `UI/AlertsPage.lua` | The Raids section: a tab per raid (its bosses, then a boss's abilities) and All reminders, with the reminder editor. |
 | `UI/ReadyPage.lua` | The Ready Check tab of Raid Leader. |
@@ -60,7 +60,9 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
 | `UI/VersionsPage.lua` | The Version Check tab of Raid Leader. |
 | `UI/RaidToolsPage.lua` | The Raid Tools tab of Raid Leader. |
 | `UI/Form.lua` | Turns a table of settings groups into settings cards, and builds the panels beside an unlocked display. |
-| `UI/Displays.lua` | The Displays tabs, one per display. |
+| `UI/ReminderDefaults.lua` | The Defaults and Speech tabs beside All reminders. |
+| `UI/BossAuras.lua` | The Auras view of a boss page: debuff sounds for that boss and the boss debuffs icon row. |
+| `UI/BossBarsPage.lua` | The Boss Bars section: bar look, emphasized bars, per-ability choices and the game's timeline settings. |
 | `Core/Commands.lua` | `/frt`. |
 
 ## What works in 0.1.0
@@ -74,19 +76,26 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   `colors`, `DisplayType`, an `EncounterID` header per boss, and negative times before the pull.
 - Tags: character name, `tank`, `healer`, `damager` (or `dps`), `melee`, `ranged`, `group1` to
   `group8`, spec ID, class ID, `everyone`.
-- Text, bar and icon displays with text-to-speech and a spoken countdown; unlock to move them.
+- Text, bar and icon displays with text-to-speech and a spoken countdown; unlock to move them. The countdown
+  (reminders, emphasized boss bars, the pull timer) uses the Naowh voice from NaowhUI_Media when it is installed,
+  or text-to-speech (All reminders > Speech > Countdown).
 - Load and send to the group; the raid leader or an assistant can send, everyone else receives.
-- Displays screen: reminder defaults, speech, and the size, spacing, growth and colours of the text, bar
-  and icon displays.
+- All reminders > Defaults and Speech; each display's size, spacing, growth and colours are in its Edit panel
+  under Size and Move.
 - Timeline screen: the boss's ability rows with casts, phase flags and the
   note's reminders on one axis. Scroll zooms, right-drag pans; double-click adds a reminder, drag moves, Alt-drag copies,
-  middle-click deletes, click edits. Edit timings: the raid leader places casts and phase start times, saved in the note
+  middle-click deletes, click edits. Clicking a boss cast assigns a cooldown: pick a player from the group and one of
+  their class's raid cooldowns, and the reminder is written for that cast's phase and second. Edit timings: the raid leader places casts and phase start times, saved in the note
   as `phase:N;at:S;`, `row:KEY;name:...;` and `cast:KEY;ph:N;time:S;dur:S;` lines under the boss header, so they go to
   the raid with it. Simulate plays the reminders from where you are looking. In a fight, a phase's reminders run from
   its start time in the loaded note's timings; a phase with no start time does not fire.
-- Raids: a sidebar entry per Forever raid listing its bosses; a boss shows its abilities with + to make a reminder
-  for one (trigger times, display, speech and load rules), and All reminders lists every one with
-  import and export as text. A reminder keeps its boss's name, so one made before the raid data has
+- Raids: a sidebar entry per Forever raid listing its bosses; clicking an ability makes its reminder (with
+  the casts placed on the Timeline as its times) and + adds another, and All reminders lists every one with import
+  and export as text. The editor has a live preview and a Basics tab (show as, text, how early, trigger times,
+  speech or a sound); More options adds four tabs: Display (text, bar, icon or circle, time it stays up, bar ticks, own colours,
+  raid frame glow, the player's taunt), Trigger (one or more phases, shared or per-phase times), Sound
+  (speech, countdown or a sound) and Load (roles, classes, specs, names). Reminders can be put in groups
+  that turn on, off and export together. A reminder keeps its boss's name, so one made before the raid data has
   that boss's encounter ID fires once it does.
 - Ready check: empty slots, minimum item level, enchants, durability, group number and
   note assignments, shown as one text block; Ready Check screen to configure it.
@@ -94,7 +103,20 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
 - Profiles: create, load, copy, reset, delete, main profile, use on all characters, and import or export
   as text, optionally with boss reminders.
 - Raid Tools: whisper and guild invites, auto-accept guild invites, auto-promote, a raid break timer
-  (`/frt break 5`), auto-repair and a loot reminder.
+  (`/frt break 5`), a pull timer (`/frt pull`, or Pull on the Tonight screen) that the game sends to the whole
+  group, with the last seconds counted aloud, auto-repair and a loot reminder. Boss Block can hide the boss emote
+  text and the talking head during raid boss fights (both off by default).
+- Raid note on screen: from the start of a raid boss fight to its end, your assignment and your reminder lines of the
+  loaded notes (phase, time, spell icon, text), up to 15 lines. Placed and styled under Size and Move.
+- Boss stats: kills with the fastest kill, and wipes with the least health the boss had left, counted from the
+  game's encounter events and shown on each boss card and boss page under Raids.
+- Marker bar (off by default): one row of the eight symbols and a clear button. Left-click marks your target,
+  right-click places that world marker, Shift clears; placed world markers grey out with a line under them. Ready
+  Check and Pull buttons at the end. Placed and styled under Size and Move.
+- Buffs: inside raid instances only, a row of missing consumables (food, flask, elixirs, scrolls, other buffs, weapon
+  stones and oils), raid buffs and your class buffs, ported from Naowh Forever's buff reminders without the camp,
+  profession and sleeping bag parts. Clicking an icon uses or casts it; hovering lists the matching items in your bags.
+  It turns itself off while EllesmereUIAuraBuffReminders or NaowhForever_Combat is loaded.
 - Nicknames: one nickname for all your characters, shared with the raid and guild; usable as a reminder
   tag, in kick rotations and boss reminder name rules; optional on the default raid frames.
 - Version check: the leader or an assistant asks the raid for an addon version, or whether the raid
@@ -115,7 +137,25 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   Each preset line counts every item of its kind, Forever's own copies included;
   + adds an item, right-click removes one. Opens on joining a
   raid group, at a set day and time, or only by command.
-- `/frt`, `/frt test`, `/frt move`, `/frt send`, `/frt clear`.
+- `/frt`, `/frt test`, `/frt move`, `/frt send`, `/frt clear`, `/frt pull`.
+
+## Built-in boss times
+
+`Core/BossTimes.lua` holds each raid boss's ability times. Clicking an ability on a boss page fills
+its reminder's times from them when the loaded notes have no placed casts for it; Test pull uses them
+the same way; on the Timeline, Edit timings > Use built-in times copies them into the note.
+
+The file is written by `python Tools/boss-times/boss_times.py`, from two sources:
+
+- `--bigwigs DIR`: a BigWigs boss-module checkout. Its timers are read as text, never run, and
+  repeated up to `--cap` seconds into a phase. Onyxia comes from BigWigs_Classic this way.
+- `--recordings FILE`: a raider's `WTF/Account/<account>/SavedVariables/ForeverRaidTools.lua`.
+  The addon records every raid boss pull while recording is on (the default; turn it off with `/frt record` or Profiles > General): boss casts,
+  yells and emotes, boss health and the game's timeline events, with anything the game hides
+  written as `?`. Kills win over wipes; a boss with recordings ignores BigWigs.
+
+Phase 2 and later start at a BigWigs stage yell, or at a yell listed in `Tools/boss-times/phases.json`
+(`{"1084": [{"phase": 2, "yell": "from above"}]}`) for bosses BigWigs does not have.
 
 ## Not built yet
 
@@ -145,7 +185,7 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   full name, falling back to a first name only when it is unique. Roster names are read with
   `GetUnitName("raidN", true)`; that this returns the surname for raid members is not yet verified.
 - **Raid groups only.** Sets are sent and accepted only in a raid group, from the leader or an assistant.
-- **A boss pull locks the displays.** Starting an encounter ends the Move displays preview so samples
+- **A boss pull locks the displays.** Starting an encounter ends the Size and Move preview so samples
   never mix with real reminders.
 - **Melee or ranged is a class and spec guess.** Healers, hunters, mages, warlocks and priests are
   ranged; druids and shamans are ranged in their first spec; everyone else is melee.
@@ -167,7 +207,7 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   `sync-kit.py` with one change: they find the addon's table instead of Naowh Forever's global.
   `Kit/Kit.lua` supplies the rest. Run the script again after the kit changes in Naowh Forever.
 - **Sections in the sidebar, the rest as tabs.** The RAIDS group has an entry per raid and All reminders;
-  Tonight holds the Raid List; Notes holds Shared Notes and Personal Notes; Bosses holds the Timeline;
+  Tonight holds the Raid List; Notes holds Shared Notes, Personal Notes and the Timeline;
   Auras holds Sounds, Tracking and Glows; Raid Leader holds Raid Tools, Ready Check, Assignments and
   Version Check; General is a tab of Profiles.
 - **Code style follows Naowh Forever's** (Lua 5.1, ASCII, CRLF, one header comment per file).
@@ -210,4 +250,5 @@ variables and the `CF_API_KEY` / `WAGO_API_TOKEN` secrets.
 Testers have run builds in the Forever client: loading, notes, the displays, nicknames, version check
 and the settings dropdowns work. Still unconfirmed: whether addon messages go through during a raid
 encounter, whether the game's boss timeline sends events to boss bars on Forever (it has no encounter
-event data yet), aura sounds and aura tracking in a raid, and aura glows, which need a raid to see.
+event data yet), aura sounds and aura tracking in a raid, and aura glows, which need a raid to see. The marker bar
+and the Buffs row have not been seen in the game yet.

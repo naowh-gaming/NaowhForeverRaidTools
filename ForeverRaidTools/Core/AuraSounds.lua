@@ -1,4 +1,4 @@
--- AuraSounds.lua: sounds the game plays when a chosen aura lands on you, gains a stack or drops off.
+-- AuraSounds.lua: sounds the game plays when a chosen aura lands on you, gains a stack or drops off, each optionally filed under a boss.
 local _, RT = ...
 
 local AuraSounds = {}
@@ -12,6 +12,21 @@ local EVENTS = { "Applied", "Stack gain", "Removed" }
 local TRIGGER = { Applied = "Added", ["Stack gain"] = "ApplicationsIncreased", Removed = "Removed" }
 local MAX_THROTTLE = 5
 local LINE = "aurasound:%d;on:%s;sound:%s;throttle:%d;"
+local BOSS = "boss:%s;"
+
+local NAOWH_MEDIA = "NaowhUI_Media"
+
+-- Naowh Media registers its sounds with LibSharedMedia as it loads, which is before this addon (OptionalDeps).
+local shared = LibStub and LibStub("LibSharedMedia-3.0", true)
+if shared then
+    for _, name in ipairs(shared:List("sound")) do
+        local path = shared:Fetch("sound", name)
+        if type(path) == "string" and path:find(NAOWH_MEDIA, 1, true) then
+            local plain = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub(" %-Naowh$", "")
+            SOUNDS[#SOUNDS + 1] = { plain, path }
+        end
+    end
+end
 
 local SOUND_ID, SOUND_NAMES, IS_EVENT = {}, {}, {}
 for i = 1, #SOUNDS do
@@ -21,6 +36,10 @@ end
 for i = 1, #EVENTS do IS_EVENT[EVENTS[i]] = true end
 
 AuraSounds.SOUNDS, AuraSounds.EVENTS, AuraSounds.MAX_THROTTLE = SOUND_NAMES, EVENTS, MAX_THROTTLE
+
+function AuraSounds.SoundID(name)
+    return SOUND_ID[name]
+end
 
 local events = CreateFrame("Frame")
 local registered, rejected = {}, {}
@@ -39,7 +58,8 @@ function AuraSounds.List()
 end
 
 function AuraSounds.Line(entry)
-    return LINE:format(entry.spellID, entry.event, entry.sound, entry.throttle)
+    local line = LINE:format(entry.spellID, entry.event, entry.sound, entry.throttle)
+    return entry.boss and line .. BOSS:format(entry.boss) or line
 end
 
 function AuraSounds.Parse(text)
@@ -48,7 +68,8 @@ function AuraSounds.Parse(text)
         local spellID, event, sound, throttle = line:match("^%s*aurasound:(%d+);on:([^;]*);sound:([^;]*);throttle:(%d+);")
         spellID, throttle = tonumber(spellID), tonumber(throttle)
         if spellID and spellID > 0 and IS_EVENT[event] and SOUND_ID[sound] and throttle <= MAX_THROTTLE then
-            entries[#entries + 1] = { spellID = spellID, event = event, sound = sound, throttle = throttle }
+            entries[#entries + 1] = { spellID = spellID, event = event, sound = sound, throttle = throttle,
+                boss = line:match(";boss:([^;]+);") }
         end
     end
     return entries
@@ -93,7 +114,8 @@ function AuraSounds.Apply()
             local id = C_UnitAuras.AddAuraSound(Enum.UnitAuraSoundTrigger[TRIGGER[entry.event]], {
                 unitToken = "player",
                 spellID = entry.spellID,
-                soundFileID = SOUND_ID[entry.sound],
+                soundFileID = tonumber(SOUND_ID[entry.sound]),
+                soundFileName = type(SOUND_ID[entry.sound]) == "string" and SOUND_ID[entry.sound] or nil,
                 outputChannel = settings.channel,
                 throttleSeconds = entry.throttle,
             })
@@ -103,8 +125,8 @@ function AuraSounds.Apply()
     RT.Fire("AuraSoundsChanged")
 end
 
-function AuraSounds.Add(spellID, event, sound, throttle)
-    AuraSounds.Put(AuraSounds.List(), { spellID = spellID, event = event, sound = sound, throttle = throttle })
+function AuraSounds.Add(spellID, event, sound, throttle, boss)
+    AuraSounds.Put(AuraSounds.List(), { spellID = spellID, event = event, sound = sound, throttle = throttle, boss = boss })
     AuraSounds.Apply()
 end
 

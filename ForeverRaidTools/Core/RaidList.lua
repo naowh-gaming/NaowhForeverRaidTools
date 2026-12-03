@@ -129,13 +129,14 @@ function RaidList.Remove(index)
     RT.Fire("RaidListChanged")
 end
 
-local function Today()
-    return date("%Y-%m-%d")
+local function Slot()
+    local s = S()
+    return ("%s %02d:%02d"):format(date("%Y-%m-%d"), s.hour, s.minute)
 end
 
 local function TimeToOpen()
     local s = S()
-    if s.open ~= RaidList.OPEN_TIME or RT.Char().raidListShown == Today() then return false end
+    if s.open ~= RaidList.OPEN_TIME or RT.Char().raidListShown == Slot() then return false end
     local now = date("*t")
     if s.day ~= RaidList.EVERY_DAY and WDAY[s.day] ~= now.wday then return false end
     return now.hour * 60 + now.min >= s.hour * 60 + s.minute
@@ -143,7 +144,7 @@ end
 
 local function Check()
     if not TimeToOpen() then return end
-    RT.Char().raidListShown = Today()
+    RT.Char().raidListShown = Slot()
     RaidList.Show()
 end
 

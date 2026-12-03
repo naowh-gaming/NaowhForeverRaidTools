@@ -1,15 +1,13 @@
 -- MinimapButton.lua: the button on the minimap that opens the window; drag it around the minimap edge.
 local _, RT = ...
 
-local UI = RT.UI
-
 local SIZE = 31
 local EDGE_GAP = 5
 local BORDER = "Interface\\Minimap\\MiniMap-TrackingBorder"
 local BACK = "Interface\\Minimap\\UI-Minimap-Background"
 
-local TEXT_MARK = "RT"
-local TEXT_TITLE = "Forever Raid Tools"
+local LOGO_SIZE = 20
+local TEXT_TITLE = "NF Raid Tools"
 local TEXT_HINT = "Click to open. Drag to move."
 
 local button
@@ -42,9 +40,10 @@ local function Build()
     back:SetTexture(BACK)
     back:SetSize(20, 20)
     back:SetPoint("TOPLEFT", 7, -5)
-    local mark = UI.Label(button, UI.SMALL_SIZE, UI.AIR)
-    mark:SetPoint("CENTER", back, "CENTER")
-    mark:SetText(TEXT_MARK)
+    local logo = button:CreateTexture(nil, "ARTWORK")
+    logo:SetTexture(RT.MEDIA.logo, nil, nil, "TRILINEAR")
+    logo:SetSize(LOGO_SIZE, LOGO_SIZE)
+    logo:SetPoint("CENTER", back, "CENTER")
     local border = button:CreateTexture(nil, "OVERLAY")
     border:SetTexture(BORDER)
     border:SetSize(53, 53)

@@ -2,7 +2,7 @@
 local _, RT = ...
 
 local DB_VERSION = 1
-local CHAT_TAG = "|cffffc83dRaid Tools|r "
+local CHAT_TAG = "|cffffc83dNF Raid Tools|r "
 local DEFAULT_PROFILE = "Default"
 
 RT.NAME, RT.VERSION = "ForeverRaidTools", "0.1.0"
@@ -11,12 +11,14 @@ RT.MEDIA = { font = "Interface\\AddOns\\ForeverRaidTools\\Media\\Naowh.ttf",
     ring = "Interface\\AddOns\\ForeverRaidTools\\Media\\circle_ring.tga",
     disc = "Interface\\AddOns\\ForeverRaidTools\\Media\\circle_mask.tga",
     pixels = "Interface\\AddOns\\ForeverRaidTools\\Media\\Borders\\pixels.tga",
-    pixelsTextured = "Interface\\AddOns\\ForeverRaidTools\\Media\\Borders\\pixels-textured.tga" }
+    pixelsTextured = "Interface\\AddOns\\ForeverRaidTools\\Media\\Borders\\pixels-textured.tga",
+    logo = "Interface\\AddOns\\ForeverRaidTools\\Media\\NaowhLogo.tga" }
 
 local DEFAULTS = {
     ttsEnabled = true,
     ttsVolume = 100,
     ttsRate = 0,
+    countVoice = "Naowh",
     spellDisplay = "Icon",
     spellDuration = 10,
     spellTTS = true,
@@ -44,24 +46,43 @@ local NESTED = {
         Circle = { x = 220, y = 60 },
         BossBar = { x = 420, y = -40 },
         BossEmph = { x = 0, y = -150 },
+        Note = { x = -560, y = 120 },
+        Markers = { x = -160, y = 340 },
+        Buffs = { x = -100, y = 240 },
     },
     tools = {
         inviteWhisper = false, inviteWords = "inv, invite", inviteGuildOnly = false, inviteRank = 1, acceptGuild = false,
         promote = false, promoteNames = "", promoteOfficers = false, officerRank = 1,
         breakShow = true, breakSound = true, breakPrint = false, breakAnnounce = true, breakWidth = 300, breakHeight = 24,
-        breakFont = "Naowh", breakTexture = "Naowh", breakBorder = false, breakBorderStyle = "Solid",
-        autoRepair = false, lootReminder = true,
+        breakFont = "Naowh", breakTexture = "Naowh", breakBorder = false, breakBorderStyle = "Solid", breakSlug = false,
+        autoRepair = false, lootReminder = true, pullSeconds = 10, pullCount = 5,
+        blockEmotes = false, blockTalkingHead = false, markerBar = false,
     },
     interrupt = {
         enabled = true, unit = "Target", speak = true, showName = true, font = "Naowh", texture = "Naowh",
-        width = 54, height = 54, numberSize = 32, nameSize = 16, border = false, borderStyle = "Solid",
+        width = 54, height = 54, numberSize = 32, nameSize = 16, spacing = 8, border = false, borderStyle = "Solid", slug = false,
         now = { r = 0.184, g = 0.824, b = 0.478 },
         next = { r = 1, g = 0.784, b = 0.239 },
         idle = { r = 0.149, g = 0.165, b = 0.208 },
     },
     notice = {
-        size = 18, font = "Naowh", colour = { r = 0.961, g = 0.965, b = 0.973 },
+        size = 18, font = "Naowh", slug = false, colour = { r = 0.961, g = 0.965, b = 0.973 },
         back = "None", backColour = { r = 0.031, g = 0.035, b = 0.047 }, border = false, borderStyle = "Solid",
+    },
+    noteView = {
+        enabled = true, size = 14, spacing = 3, font = "Naowh", slug = false, colour = { r = 0.961, g = 0.965, b = 0.973 },
+        back = "None", backColour = { r = 0.031, g = 0.035, b = 0.047 }, border = false, borderStyle = "Solid",
+    },
+    markers = {
+        size = 26, spacing = 4, utility = true, groupOnly = true,
+        back = "Naowh", backColour = { r = 0.031, g = 0.035, b = 0.047 }, border = true, borderStyle = "Pixels Textured",
+    },
+    buffs = {
+        enabled = true, iconSize = 40, consumablesMinutes = 2, onlyIfCarried = true,
+        consumables = true, food = true, flask = true, scroll = true, battle = true, otherBuffs = false, weaponEnhancements = true,
+        raidBuffs = true, raidBuffsOwn = true, raidBuffRange = false, raidBuffRangeHide = false, hideBlessingsOnPaladin = false,
+        raid_intellect = true, raid_stamina = true, raid_spirit = true, raid_wild = true, raid_blessing = false,
+        personalBuffs = true, personalBuffExtra = "", thornsTankOnly = false, leftClickMainHand = false,
     },
     auraGlows = { enabled = true },
     auraTracking = { enabled = true, raidOnly = true },
@@ -75,31 +96,35 @@ local NESTED = {
         group = true, assignments = true, seconds = 15,
     },
     text = {
-        grow = "Down", size = 34, spacing = 4, font = "Naowh", colour = { r = 1, g = 0.784, b = 0.239 },
+        grow = "Down", size = 34, spacing = 4, font = "Naowh", slug = false, colour = { r = 1, g = 0.784, b = 0.239 },
         back = "None", backColour = { r = 0.031, g = 0.035, b = 0.047 }, border = false, borderStyle = "Solid",
     },
     bar = {
-        grow = "Down", width = 320, height = 34, spacing = 6, size = 16, font = "Naowh", texture = "Naowh", border = false, borderStyle = "Solid",
+        grow = "Down", width = 320, height = 34, spacing = 6, size = 16, font = "Naowh", slug = false, texture = "Naowh", border = false, borderStyle = "Solid",
         fill = { r = 0, g = 0.569, b = 0.929 },
         ink = { r = 0.961, g = 0.965, b = 0.973 },
     },
     circle = {
         shape = "Ring", size = 72, textSize = 13, timerSize = 22, showTimer = true, showBack = true,
-        font = "Naowh", colour = { r = 0, g = 0.569, b = 0.929 }, ink = { r = 0.961, g = 0.965, b = 0.973 },
+        font = "Naowh", slug = false, colour = { r = 0, g = 0.569, b = 0.929 }, ink = { r = 0.961, g = 0.965, b = 0.973 },
     },
     bossBar = {
         enabled = true, hideBlizzard = true, grow = "Up", width = 260, height = 22, spacing = 2, size = 12,
-        font = "Naowh", texture = "Naowh", icon = true, border = true, borderStyle = "Solid",
+        font = "Naowh", slug = false, texture = "Naowh", icon = true, border = true, borderStyle = "Solid",
         fill = { r = 0, g = 0.569, b = 0.929 }, ink = { r = 0.961, g = 0.965, b = 0.973 },
+        back = { r = 0.031, g = 0.035, b = 0.047 }, fillUp = false, limit = 8,
+        outline = "Thin", mono = false, showName = true, nameAlign = "Left", showTime = true, timeAlign = "Right", decimals = 3,
+        iconSide = "Left", zoom = 8, iconGap = 0, roleIcons = true, dangerIcons = true,
     },
     bossEmph = {
-        enabled = true, at = 10, grow = "Down", width = 320, height = 32, spacing = 4, size = 16,
-        font = "Naowh", texture = "Naowh", icon = true, border = true, borderStyle = "Solid",
+        enabled = true, at = 10, move = true, grow = "Down", width = 320, height = 32, spacing = 4, size = 16,
+        font = "Naowh", slug = false, texture = "Naowh", icon = true, border = true, borderStyle = "Solid",
         fill = { r = 1, g = 0.294, b = 0.294 }, ink = { r = 0.961, g = 0.965, b = 0.973 },
     },
     icon = {
         grow = "Right", width = 56, height = 56, spacing = 6, size = 13, timerSize = 18, showTimer = true, showSwipe = true,
-        font = "Naowh", ink = { r = 0.961, g = 0.965, b = 0.973 }, border = true, borderStyle = "Solid",
+        timerAt = "Center", timerX = 0, timerY = 0,
+        font = "Naowh", slug = false, ink = { r = 0.961, g = 0.965, b = 0.973 }, border = true, borderStyle = "Solid",
     },
 }
 
@@ -240,6 +265,7 @@ local function Boot()
     db.shared = db.shared or {}
     db.personal = db.personal or {}
     db.alerts = db.alerts or {}
+    db.bossAbilities = db.bossAbilities or {}
     db.auraGlows = db.auraGlows or {}
     db.auraDisplays = db.auraDisplays or {}
     db.auraSounds = db.auraSounds or {}

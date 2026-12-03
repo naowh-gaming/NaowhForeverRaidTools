@@ -832,7 +832,7 @@ local function BuildHead(bodyTop)
     meta:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
     textTab = Button(right, TEXT.TEXT, false, function() SetMode(TEXT.TEXT) end)
     textTab:SetPoint("TOPRIGHT")
-    builderTab = Button(right, TEXT.BUILDER, true, function() SetMode(TEXT.BUILDER) end)
+    builderTab = Button(right, TEXT.BUILDER, false, function() SetMode(TEXT.BUILDER) end)
     builderTab:SetPoint("RIGHT", textTab, "LEFT", -GAP, 0)
     timelineButton = Button(right, TEXT.TIMELINE, false, function()
         if Save() then RT.Timeline.Show(kind, selected) end
