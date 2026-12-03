@@ -110,7 +110,9 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   loaded notes (phase, time, spell icon, text), up to 15 lines. Placed and styled under Size and Move.
 - Boss stats: kills with the fastest kill, and wipes with the least health the boss had left, counted from the
   game's encounter events and shown on each boss card and boss page under Raids.
-- Marker bars: a target marker bar and a world marker bar (both off by default), placed under Size and Move.
+- Marker bar (off by default): one row of the eight symbols and a clear button. Left-click marks your target,
+  right-click places that world marker, Shift clears; placed world markers grey out with a line under them. Ready
+  Check and Pull buttons at the end. Placed and styled under Size and Move.
 - Buffs: inside raid instances only, a row of missing consumables (food, flask, elixirs, scrolls, other buffs, weapon
   stones and oils), raid buffs and your class buffs, ported from Naowh Forever's buff reminders without the camp,
   profession and sleeping bag parts. Clicking an icon uses or casts it; hovering lists the matching items in your bags.
@@ -248,5 +250,5 @@ variables and the `CF_API_KEY` / `WAGO_API_TOKEN` secrets.
 Testers have run builds in the Forever client: loading, notes, the displays, nicknames, version check
 and the settings dropdowns work. Still unconfirmed: whether addon messages go through during a raid
 encounter, whether the game's boss timeline sends events to boss bars on Forever (it has no encounter
-event data yet), aura sounds and aura tracking in a raid, and aura glows, which need a raid to see. The marker bars
+event data yet), aura sounds and aura tracking in a raid, and aura glows, which need a raid to see. The marker bar
 and the Buffs row have not been seen in the game yet.

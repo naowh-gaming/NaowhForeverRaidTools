@@ -29,8 +29,9 @@
 - Boss stats: kills, fastest kill, wipes and the best wipe for each raid boss. Raids > a raid.
 - Boss Block: hide boss emotes and the talking head during raid boss fights. Raid Leader > Raid Tools >
   Boss Block.
-- Target and world marker bars: click to mark your target or place a world marker, right-click clears.
-  Raid Leader > Raid Tools > Marker bars; move them with Size and Move.
+- Marker bar: left-click a symbol to mark your target, right-click to place its world marker, Shift to
+  clear; a placed world marker greys out with a line under it, and Ready Check and Pull sit at the end.
+  Raid Leader > Raid Tools > Marker bar; move and style it with Size and Move.
 - Buffs: in raids, a row of the food, flask, elixirs, scrolls, weapon stones, raid buffs and class buffs you
   are missing. Click to use or cast, hover to pick another item. Off while EllesmereUI or Naowh Forever buff
   reminders are loaded. Auras > Buffs.

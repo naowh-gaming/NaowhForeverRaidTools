@@ -39,9 +39,9 @@ local GLOW_COLOUR = { r = 0.078, g = 0.961, b = 0.341 }
 local SOUND_CHANNEL = "Master"
 
 local KINDS = { "Text", "Bar", "Icon", "Circle" }
-local ANCHORS = { "Text", "Bar", "Icon", "Circle", "Notice", "Interrupt", "Break", "BossBar", "BossEmph", "Note", "TargetMarkers", "WorldMarkers", "Buffs" }
+local ANCHORS = { "Text", "Bar", "Icon", "Circle", "Notice", "Interrupt", "Break", "BossBar", "BossEmph", "Note", "Markers", "Buffs" }
 local STYLE_KEY = { Text = "text", Bar = "bar", Icon = "icon", Circle = "circle" }
-local ANCHOR_LABEL = { Text = "Text reminders", Bar = "Bar reminders", Icon = "Icon reminders", Circle = "Circle reminders", Notice = "Ready check text", Interrupt = "Interrupts", Break = "Break timer", BossBar = "Boss bars", BossEmph = "Emphasized boss bars", Note = "Raid note on screen", TargetMarkers = "Target markers", WorldMarkers = "World markers", Buffs = "Buffs and consumables" }
+local ANCHOR_LABEL = { Text = "Text reminders", Bar = "Bar reminders", Icon = "Icon reminders", Circle = "Circle reminders", Notice = "Ready check text", Interrupt = "Interrupts", Break = "Break timer", BossBar = "Boss bars", BossEmph = "Emphasized boss bars", Note = "Raid note on screen", Markers = "Marker bar", Buffs = "Buffs and consumables" }
 local TEXT_EDIT = "Edit"
 local NOTICE_SAMPLE = "Missing: Neck\nDurability 18%\nYou are in group 2"
 local PREVIEW = {

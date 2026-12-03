@@ -28,7 +28,7 @@ local CHOICES = {
 
 local BORDER_STYLES = {}
 for _, name in ipairs(RT.Media.BORDERS) do BORDER_STYLES[name] = true end
-for _, store in ipairs({ "text", "bar", "icon", "notice", "interrupt", "bossBar", "bossEmph", "noteView" }) do
+for _, store in ipairs({ "text", "bar", "icon", "notice", "interrupt", "bossBar", "bossEmph", "noteView", "markers" }) do
     CHOICES[store .. ".borderStyle"] = BORDER_STYLES
 end
 CHOICES["tools.breakBorderStyle"] = BORDER_STYLES

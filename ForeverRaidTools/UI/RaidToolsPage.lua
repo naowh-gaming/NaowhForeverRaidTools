@@ -39,9 +39,8 @@ local GROUPS = {
         { "slider", "pullCount", "Count the last seconds aloud (0 = off)", 0, 10, 1 },
         { "button", "Start a pull timer", function() RaidTools.Pull() end, "Pull" },
     } },
-    { title = "MARKER BARS", note = "Click to mark your target or place a world marker; right-click clears it. Move them with Size and Move.", rows = {
-        { "toggle", "targetMarkers", "Target marker bar" },
-        { "toggle", "worldMarkers", "World marker bar" },
+    { title = "MARKER BAR", note = "Left-click a symbol to mark your target, right-click to place its world marker; hold Shift to clear. Move it with Size and Move.", rows = {
+        { "toggle", "markerBar", "Show the marker bar" },
     } },
     { title = "BOSS BLOCK", note = "Only during raid boss fights; our displays already show what matters.", rows = {
         { "toggle", "blockEmotes", "Hide boss emotes in the middle of the screen" },

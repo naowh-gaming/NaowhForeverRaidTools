@@ -47,8 +47,7 @@ local NESTED = {
         BossBar = { x = 420, y = -40 },
         BossEmph = { x = 0, y = -150 },
         Note = { x = -560, y = 120 },
-        TargetMarkers = { x = -140, y = 360 },
-        WorldMarkers = { x = -140, y = 320 },
+        Markers = { x = -160, y = 340 },
         Buffs = { x = -100, y = 240 },
     },
     tools = {
@@ -57,7 +56,7 @@ local NESTED = {
         breakShow = true, breakSound = true, breakPrint = false, breakAnnounce = true, breakWidth = 300, breakHeight = 24,
         breakFont = "Naowh", breakTexture = "Naowh", breakBorder = false, breakBorderStyle = "Solid", breakSlug = false,
         autoRepair = false, lootReminder = true, pullSeconds = 10, pullCount = 5,
-        blockEmotes = false, blockTalkingHead = false, targetMarkers = false, worldMarkers = false,
+        blockEmotes = false, blockTalkingHead = false, markerBar = false,
     },
     interrupt = {
         enabled = true, unit = "Target", speak = true, showName = true, font = "Naowh", texture = "Naowh",
@@ -74,7 +73,10 @@ local NESTED = {
         enabled = true, size = 14, spacing = 3, font = "Naowh", slug = false, colour = { r = 0.961, g = 0.965, b = 0.973 },
         back = "None", backColour = { r = 0.031, g = 0.035, b = 0.047 }, border = false, borderStyle = "Solid",
     },
-    markers = { size = 26, spacing = 3, vertical = false, groupOnly = true },
+    markers = {
+        size = 26, spacing = 4, utility = true, groupOnly = true,
+        back = "Naowh", backColour = { r = 0.031, g = 0.035, b = 0.047 }, border = true, borderStyle = "Pixels Textured",
+    },
     buffs = {
         enabled = true, iconSize = 40, consumablesMinutes = 2, onlyIfCarried = true,
         consumables = true, food = true, flask = true, scroll = true, battle = true, otherBuffs = false, weaponEnhancements = true,

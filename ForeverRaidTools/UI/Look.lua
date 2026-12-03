@@ -138,17 +138,15 @@ local LOOKS = {
         { "toggle", "border", "Border" },
         { "dropdown", "borderStyle", "Border style", RT.Media.BORDERS, on = "border" },
     } } },
-    TargetMarkers = { store = "markers", group = { title = "MARKER BARS", note = "Both bars share this look.", rows = {
+    Markers = { store = "markers", group = { title = "MARKER BAR", rows = {
         { "slider", "size", "Button size", 14, 60, 1 },
         { "slider", "spacing", "Spacing", 0, 20, 1 },
-        { "toggle", "vertical", "Up and down instead of across" },
+        { "toggle", "utility", "Ready check and pull buttons" },
         { "toggle", "groupOnly", "Only while in a group" },
-    } } },
-    WorldMarkers = { store = "markers", group = { title = "MARKER BARS", note = "Both bars share this look.", rows = {
-        { "slider", "size", "Button size", 14, 60, 1 },
-        { "slider", "spacing", "Spacing", 0, 20, 1 },
-        { "toggle", "vertical", "Up and down instead of across" },
-        { "toggle", "groupOnly", "Only while in a group" },
+        { "backing", "back", "Background texture" },
+        { "colour", "backColour", "Background colour" },
+        { "toggle", "border", "Border" },
+        { "dropdown", "borderStyle", "Border style", RT.Media.BORDERS, on = "border" },
     } } },
     Buffs = { store = "buffs", group = { title = "BUFFS AND CONSUMABLES", note = "Pick what it reminds you of on the Auras > Buffs tab.", rows = {
         { "slider", "iconSize", "Icon size", 20, 80, 1 },
