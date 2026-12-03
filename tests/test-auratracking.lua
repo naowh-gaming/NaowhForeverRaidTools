@@ -18,6 +18,10 @@ local A = RT.AuraTracking
 eq(A.Filter({ kind = "Debuffs" }), "HARMFUL", "debuffs")
 eq(A.Filter({ kind = "Buffs" }), "HELPFUL", "buffs")
 eq(A.Filter({ kind = "Buffs", mine = true }), "HELPFUL|PLAYER", "only mine")
+eq(A.Filter({ kind = "Boss debuffs" }), "HARMFUL", "boss debuffs are debuffs")
+eq(A.Candidates({ kind = "Boss debuffs", spellIDs = "12" }).isBossAura, true, "boss debuffs pick boss auras, not IDs")
+eq(A.Candidates({ kind = "Buffs", spellIDs = "12" }).includeSpellIDs[12], true, "buffs pick by spell ID")
+eq(A.Candidates({ kind = "Debuffs", spellIDs = "" }), nil, "no IDs means every aura")
 
 eq(A.SpellIDs(""), nil, "no spell IDs means no filter")
 eq(A.SpellIDs(nil), nil, "nil spell IDs")

@@ -12,13 +12,13 @@ local PANEL_PAD = 12
 local ROW_HEIGHT = 26
 local COMMAND_WIDTH = 150
 
-local LEAD = "The window itself. Speech is under Displays, on the Speech tab."
+local LEAD = "The window itself. Speech is under All reminders, on the Speech tab."
 local TEXT_COMMANDS = "CHAT COMMANDS"
 
 local GROUP = { title = "ADDON", rows = {
     { "toggle", "minimap", "Show the minimap button" },
     { "dropdown", "scale", "Window size", RT.WINDOW_SCALES },
-    { "button", "Move displays", function()
+    { "button", "Size and Move", function()
         if Display.IsUnlocked() then Display.Lock() else Display.Unlock() end
     end, "Move" },
 } }

@@ -43,4 +43,10 @@ eq(M.Font("Expressway"), "font/Expressway", "a shared font")
 eq(M.Texture("Smooth"), "statusbar/Smooth", "a shared texture")
 eq(M.Font("Naowh"), "naowh.ttf", "Naowh stays the addon's own")
 
+for _, name in ipairs(M.POSITIONS) do
+    local point = M.Point(name)
+    eq(point:match("^%u+$") ~= nil, true, "a position names an anchor point: " .. point)
+end
+eq(M.Point("Bottom right"), "BOTTOMRIGHT", "two-word positions join up")
+
 print(("test-media: %d checks passed"):format(checks))

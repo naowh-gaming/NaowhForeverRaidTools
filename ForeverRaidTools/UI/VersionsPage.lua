@@ -13,9 +13,9 @@ local COLUMN_ROWS, COLUMNS = 20, 2
 local WHAT_WIDTH, NAME_WIDTH, VALUE_X = 150, 240, 250
 local LABEL_HEIGHT = UI.SMALL_SIZE + 5
 
-local CHOICES = { "Raid Tools", "Naowh Forever", "Other addon", "Raid note", "Boss reminder" }
+local CHOICES = { "NF Raid Tools", "Naowh Forever", "Other addon", "Raid note", "Boss reminder" }
 local KINDS = {
-    ["Raid Tools"] = { kind = "A", name = "ForeverRaidTools" },
+    ["NF Raid Tools"] = { kind = "A", name = "ForeverRaidTools" },
     ["Naowh Forever"] = { kind = "A", name = "NaowhForever" },
     ["Other addon"] = { kind = "A", ask = "ADDON FOLDER NAME" },
     ["Raid note"] = { kind = "R", name = "" },

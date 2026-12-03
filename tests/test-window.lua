@@ -88,7 +88,7 @@ function Widget(kind, parent, name)
 end
 
 local errors = {}
-local timers = {}
+local timers, tickers = {}, {}
 local loginHandlers = {}
 local frames = {}
 local Auto
@@ -112,7 +112,8 @@ env = setmetatable({
     GameTooltip = Widget("GameTooltip"),
     ColorPickerFrame = Widget("Frame"),
     Minimap = Widget("Frame"),
-    C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end, NewTicker = function() return { Cancel = function() end } end },
+    C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end, NewTicker = function(_, fn) tickers[#tickers + 1] = fn; return { Cancel = function() end } end,
+        NewTimer = function() return { Cancel = function() end } end },
     hooksecurefunc = function(target, method, hook)
         if type(target) == "string" then return end
         local old = target[method]
@@ -136,6 +137,9 @@ env = setmetatable({
     UnitName = function() return "Tester" end,
     GetRealmName = function() return "Realm" end,
     GetNumGroupMembers = function() return 0 end,
+    GetNumSubgroupMembers = function() return 0 end,
+    RegisterStateDriver = function() end,
+    SetRaidTarget = function() end,
     GetNumGuildMembers = function() return 0 end,
     IsInGuild = function() return false end,
     IsInRaid = function() return false end,
@@ -155,7 +159,8 @@ env = setmetatable({
     issecretvalue = function() return false end,
     C_VoiceChat = { GetTtsVoices = function() return { { voiceID = 0, name = "Voice A" }, { voiceID = 1, name = "Voice B" } } end },
     C_Spell = { GetSpellName = function() return nil end, GetSpellTexture = function() return nil end },
-    C_EncounterTimeline = { HasAnyEvents = function() return false end, GetSortedEventList = function() return {} end },
+    C_EncounterTimeline = { HasAnyEvents = function() return false end, GetSortedEventList = function() return {} end,
+        AddScriptEvent = function() return 1 end, CancelAllScriptEvents = function() end },
     LibStub = function() return nil end,
     geterrorhandler = function() return function(e) errors[#errors + 1] = e end end,
     SlashCmdList = {},
@@ -207,10 +212,12 @@ end
 RT.Window.Toggle()
 FlushTimers()
 ok(env.ForeverRaidToolsWindow ~= nil, "the window is built")
+ok(pcall(RT.Fire, "TestEnded"), "a test can end before the Timeline page has been opened")
 
 local Settings = RT.Shared.Settings
-local PAGES = { "raids.OnyxiasLair", "raids.HyjalSummit", "raids.BarrowDeeps", "home", "notes.shared", "notes.personal", "alerts", "timeline", "displays.defaults", "displays.speech", "displays.text",
-    "displays.bars", "displays.icons", "displays.circles", "displays.bossbars", "displays.emphasized", "aurasounds",
+local PAGES = { "raids.OnyxiasLair", "raids.HyjalSummit", "raids.BarrowDeeps", "home", "notes.shared", "notes.personal", "alerts", "timeline", "alerts.defaults", "alerts.speech",
+    "bossbars.general", "bossbars.text", "bossbars.icon", "bossbars.bars", "bossbars.emphasized",
+    "bossbars.abilities", "bossbars.game", "aurasounds",
     "auratracking", "auraglows", "interrupts", "raidtools", "ready", "assignments", "versions", "nicknames", "profiles",
     "general", "raidlist" }
 for _, id in ipairs(PAGES) do
@@ -325,8 +332,8 @@ for _, f in ipairs(frames) do
 end
 local portrait
 for _, f in ipairs(frames) do
-    local face = rawget(f, "face")
-    if face and rawget(face, "portrait") then portrait = face.portrait end
+    local banner = rawget(f, "banner")
+    if banner and rawget(banner, "displayID") then portrait = banner.displayID end
 end
 ok(portrait == 8570, "Onyxia's row shows her portrait")
 local alertsBefore = #RT.Alerts.List()
@@ -348,6 +355,57 @@ end
 ok(popup and popup.shownState and popup.text.text:find("Delete the reminder", 1, true), "a Confirm popup names what it deletes")
 popup.onConfirm()
 ok(#RT.Alerts.List() == count - 1, "Confirm deletes it")
+local function ClickAbility(spellID)
+    for _, f in ipairs(frames) do
+        if rawget(f, "spellID") == spellID and f.add and f:IsVisible() then return f.scripts.OnClick(f) end
+    end
+end
+ClickAbility(18435)
+ok(#RT.Alerts.List() == count, "clicking an ability with no reminder makes one")
+ClickAbility(18435)
+ok(#RT.Alerts.List() == count, "clicking it again opens that reminder instead of making another")
+local function ListedAlone(alert)
+    for _, f in ipairs(frames) do
+        if rawget(f, "alert") == alert and f:IsVisible() then return true end
+    end
+    return false
+end
+local own = RT.Alerts.List()[#RT.Alerts.List()]
+ok(own.spellID == 18435 and not ListedAlone(own), "the ability row is its reminder, with no separate row under it")
+for _, f in ipairs(frames) do
+    if rawget(f, "spellID") == 18435 and f.add and f:IsVisible() then f.add.scripts.OnClick(f.add) end
+end
+local extra = RT.Alerts.List()[#RT.Alerts.List()]
+ok(extra ~= own and extra.spellID == 18435 and ListedAlone(extra), "+ adds another reminder, listed under the ability")
+RT.Alerts.Remove(extra)
+local testPull
+for _, f in ipairs(frames) do
+    if rawget(f, "label") and f.label.text == "TEST PULL" and f:IsVisible() then testPull = f end
+end
+testPull.scripts.OnClick(testPull)
+ok(RT.Engine.IsTestPull() and testPull.label.text == "STOP TEST", "Test pull on a boss page starts a fake pull of that boss")
+testPull.scripts.OnClick(testPull)
+ok(not RT.Engine.IsTestPull() and testPull.label.text == "TEST PULL", "and pressing it again stops it")
+local function Visible(text)
+    for _, f in ipairs(frames) do
+        if rawget(f, "label") and f.label.text == text and f:IsVisible() then return f end
+    end
+end
+local aurasButton = Visible("AURAS")
+aurasButton.scripts.OnClick(aurasButton)
+local auraBox
+for _, f in ipairs(frames) do
+    if f.scripts.OnEnterPressed and f:IsVisible() then auraBox = f end
+end
+auraBox.text = "18431"
+local soundsBefore = #RT.DB().auraSounds
+Visible("ADD").scripts.OnClick(Visible("ADD"))
+local sound = RT.DB().auraSounds[#RT.DB().auraSounds]
+ok(#RT.DB().auraSounds == soundsBefore + 1 and sound.spellID == 18431 and sound.boss == "Onyxia",
+    "Auras on a boss page adds a debuff sound for that boss")
+ok(RT.AuraTracking.BossDebuffs() == RT.AuraTracking.List()[1], "a new install starts with the boss debuffs icon row")
+RT.AuraSounds.Remove(sound)
+aurasButton.scripts.OnClick(aurasButton)
 FlushTimers()
 RT.Window.Toggle()
 if not RT.Window.Frame():IsShown() then RT.Window.Toggle() end
@@ -422,5 +480,18 @@ ok(editShown == false, "a received note opens on the Timeline without Edit timin
 local sent = RT.Store.Received().text
 receivedIcon.scripts.OnMouseDown(receivedIcon, "MiddleButton")
 ok(RT.Store.Received().text == sent, "and its reminders cannot be deleted there")
+local raidList = RT.Settings().raidList
+local now = os.date("*t")
+raidList.open, raidList.day, raidList.hour, raidList.minute = RT.RaidList.OPEN_TIME, RT.RaidList.EVERY_DAY, 0, 0
+local function Tick()
+    env.ForeverRaidToolsRaidList:Hide()
+    for _, fn in ipairs(tickers) do fn() end
+    return env.ForeverRaidToolsRaidList:IsShown()
+end
+RT.Char().raidListShown = nil
+ok(Tick(), "the Raid List opens at its day and time")
+ok(not Tick(), "once")
+raidList.hour, raidList.minute = now.hour, now.min
+ok(Tick(), "a new time opens it again the same day")
 ok(#errors == 0, "no errors at login: " .. tostring(errors[1]))
 print(("test-window: %d checks passed"):format(checks))

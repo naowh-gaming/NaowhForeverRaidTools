@@ -12,6 +12,7 @@ local ROW_HEIGHT = 38
 local LABEL_WIDTH = 170
 local ACTION_WIDTH = 110
 local WIDE = UI.GROUP_WIDTH * 2 + GAP * 2
+local LEADER_HEIGHT = 164
 
 local LEAD = "Everything the raid needs before the pull, in the order you check it."
 local TEXT_BEFORE, TEXT_LEADER, TEXT_REPLACES = "BEFORE THE PULL", "RAID LEADER", "REPLACES YOUR BOSS MOD"
@@ -21,9 +22,9 @@ local TEXT_FROM = "Sent by %s"
 local TEXT_ALERTS = "%d of %d on"
 local TEXT_NOT_RUN = "Not checked yet"
 local TEXT_MATCH = "%d of %d match"
-local TEXT_SEND, TEXT_BREAK = "Send note", "Break 5 min"
+local TEXT_SEND, TEXT_BREAK, TEXT_PULL = "Send note", "Break 5 min", "Pull"
 local TEXT_NOTHING = "No raid note is loaded."
-local TEXT_LEADER_TIP = "The raid note also goes out by itself on a ready check when that is switched on under Displays."
+local TEXT_LEADER_TIP = "Pull starts the pull timer for the whole raid; its length is under Raid Tools. The raid note also goes out by itself on a ready check when that is switched on under All reminders > Defaults."
 local TEXT_REPLACES_BODY = "In raids, boss bars and reminders come from this addon alone. Run it without a separate boss mod.\n\nRuns in: raids only.\nDungeons and the open world: off."
 
 local page
@@ -102,7 +103,7 @@ local function Build(parent)
     end
 
     local side = PAD + WIDE + GAP * 2
-    local leader = Panel(TEXT_LEADER, side, CONTENT_TOP, UI.GROUP_WIDTH, 132)
+    local leader = Panel(TEXT_LEADER, side, CONTENT_TOP, UI.GROUP_WIDTH, LEADER_HEIGHT)
     local send = Button(leader, TEXT_SEND, true, function()
         local text = Store.SharedText()
         if text then RT.Comms.Send(text) else RT.Print(TEXT_NOTHING) end
@@ -110,12 +111,14 @@ local function Build(parent)
     send:SetPoint("TOPLEFT", PANEL_PAD, -top)
     local rest = Button(leader, TEXT_BREAK, false, function() RT.RaidTools.Break("5") end)
     rest:SetPoint("LEFT", send, "RIGHT", GAP, 0)
+    local pull = Button(leader, TEXT_PULL, true, function() RT.RaidTools.Pull() end)
+    pull:SetPoint("LEFT", rest, "RIGHT", GAP, 0)
     local tip = Label(leader, UI.SMALL_SIZE + 1, MUTE)
     tip:SetPoint("TOPLEFT", send, "BOTTOMLEFT", 0, -GAP * 2)
     tip:SetWidth(UI.GROUP_WIDTH - PANEL_PAD * 2)
     tip:SetText(TEXT_LEADER_TIP)
 
-    local replaces = Panel(TEXT_REPLACES, side, CONTENT_TOP + 132 + GAP * 2, UI.GROUP_WIDTH, 150)
+    local replaces = Panel(TEXT_REPLACES, side, CONTENT_TOP + LEADER_HEIGHT + GAP * 2, UI.GROUP_WIDTH, 150)
     local body = Label(replaces, UI.BODY_SIZE, MUTE)
     body:SetPoint("TOPLEFT", PANEL_PAD, -top)
     body:SetWidth(UI.GROUP_WIDTH - PANEL_PAD * 2)

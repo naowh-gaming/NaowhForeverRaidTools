@@ -16,7 +16,7 @@ local GROUPS = {
         { "slider", "scale", "Window size (%)", 50, 200, 5 },
         { "dropdown", "day", "Day", RaidList.DAYS, hidden = NotTimed },
         { "slider", "hour", "Hour", 0, 23, 1, hidden = NotTimed },
-        { "slider", "minute", "Minute", 0, 55, 5, hidden = NotTimed },
+        { "slider", "minute", "Minute", 0, 59, 1, hidden = NotTimed },
         { "button", "Open the list now", function() RaidList.Show() end, "Open" },
         { "button", "Put the preset list back", function() RaidList.ResetToPreset() end, "Reset" },
     } },

@@ -27,8 +27,8 @@ local FOLLOW_MARGIN = 40
 local DROPDOWN_WIDTH = 220
 local ICON_CROP = 0.08
 local FLAG_LEVEL, REMINDER_LEVEL, OVERLAY_LEVEL = 6, 4, 10
-local POPUP_WIDTH, POPUP_HEIGHT = 460, 262
 local FIELD_HEIGHT = 16 + UI.BUTTON_HEIGHT + GAP
+local POPUP_WIDTH, POPUP_HEIGHT = 460, 262 + FIELD_HEIGHT
 local PHASE_COLOUR = { 1, 0.702, 0.255 }
 local PULL_COLOUR = { T.accent2.r, T.accent2.g, T.accent2.b }
 local PLAYHEAD_COLOUR = { 0.078, 0.961, 0.341 }
@@ -51,6 +51,7 @@ local TEXT = {
     SIM_STOP = "Stop simulation",
     SEND = "Send to raid",
     ADD_PHASE = "+ Phase",
+    BUILT_IN = "Use built-in times",
     ADD_ROW = "+ Add row",
     NEW_ROW = "New row",
     MINE_SUFFIX = " (mine)",
@@ -68,7 +69,7 @@ local TEXT = {
     CAST_TIP = "%s, %ds",
     REMINDER_TIP = "%s\nPhase %d +%s (%s)",
     ROW_TIP = "Show or hide this row",
-    HINT_VIEW = "|cff4db5f5Scroll|r to zoom   |cff4db5f5Right-drag|r to pan   |cff4db5f5Double-click|r under the rows to add a reminder   |cff4db5f5Click|r to edit   |cff4db5f5Drag|r to move   |cff4db5f5Alt-drag|r to copy   |cff4db5f5Middle-click|r to delete",
+    HINT_VIEW = "|cff4db5f5Scroll|r to zoom   |cff4db5f5Right-drag|r to pan   |cff4db5f5Click|r a boss cast to assign a cooldown   |cff4db5f5Double-click|r under the rows to add a reminder   |cff4db5f5Click|r to edit   |cff4db5f5Drag|r to move   |cff4db5f5Alt-drag|r to copy   |cff4db5f5Middle-click|r to delete",
     HINT_EDIT = "|cffffb341Editing timings|r   |cff4db5f5Double-click|r a row to add a cast   |cff4db5f5Drag|r a cast, or its end for its length   |cff4db5f5Drag|r a phase flag   |cff4db5f5Middle-click|r to remove   |cff4db5f5Double-click|r a row name to rename",
     ADD = "Add",
     SAVE = "Save",
@@ -76,8 +77,26 @@ local TEXT = {
     CANCEL = "Cancel",
     ADD_TITLE = "ADD REMINDER",
     EDIT_TITLE = "EDIT REMINDER",
+    ASSIGN_TITLE = "ASSIGN A COOLDOWN: %s",
+    PLAYER = "PLAYER",
+    COOLDOWN = "COOLDOWN",
+    PICK_PLAYER = "Pick a player",
+    PICK_COOLDOWN = "Pick a cooldown",
     FALLBACK = "Reminder",
     CHANGED = "That note changed while the box was open. Nothing was saved; try again.",
+}
+-- Spell IDs from the Forever trainers (first rank); the reminder only needs the icon and name.
+local COOLDOWNS = {
+    { "DRUID", "Tranquility", 740 }, { "DRUID", "Innervate", 29166 }, { "DRUID", "Rebirth", 20484 },
+    { "DRUID", "Barkskin", 22812 }, { "DRUID", "Challenging Roar", 5209 },
+    { "MAGE", "Evocation", 12051 },
+    { "PALADIN", "Lay on Hands", 633 }, { "PALADIN", "Blessing of Protection", 1022 },
+    { "PALADIN", "Blessing of Sacrifice", 6940 }, { "PALADIN", "Divine Intervention", 19752 },
+    { "PALADIN", "Divine Shield", 642 }, { "PALADIN", "Divine Protection", 498 },
+    { "PRIEST", "Fear Ward", 6346 }, { "PRIEST", "Prayer of Healing", 596 }, { "PRIEST", "Psychic Scream", 8122 },
+    { "SHAMAN", "Mana Tide Totem", 17354 }, { "SHAMAN", "Tremor Totem", 8143 }, { "SHAMAN", "Healing Stream Totem", 5394 },
+    { "WARLOCK", "Soulstone", 693 },
+    { "WARRIOR", "Shield Wall", 871 }, { "WARRIOR", "Challenging Shout", 1161 },
 }
 local FIELDS = {
     { key = "ph", label = "PHASE" },
@@ -219,6 +238,7 @@ local function Collect()
 
     local timings = parsed.timings[encounter.id] or { phases = {}, rows = {}, casts = {} }
     data.encounterID, data.timings, data.starts = encounter.id, timings, Notes.PhaseStarts(timings)
+    Engine.pullBoss = encounter.id
     local byKey = {}
     local function Row(key, name)
         if not byKey[key] then
@@ -447,6 +467,7 @@ local function NewIcon()
     local icon = CreateFrame("Button", nil, view, "BackdropTemplate")
     icon:SetSize(ICON, ICON)
     icon:SetFrameLevel(view:GetFrameLevel() + REMINDER_LEVEL)
+    icon.flat = true
     Paint(icon, STUDIO, { 0, 0, 0 })
     icon.art = icon:CreateTexture(nil, "ARTWORK")
     icon.art:SetPoint("TOPLEFT", 1, -1)
@@ -510,11 +531,42 @@ local function StartDrag(kind, frame, extra)
     if kind == "pan" then drag.x0 = x0 end
 end
 
-local function ShowPopup(row, defaults)
+local function FillCooldowns(class)
+    wipe(popup.cooldowns)
+    for _, cooldown in ipairs(COOLDOWNS) do
+        if not class or cooldown[1] == class then popup.cooldowns[#popup.cooldowns + 1] = cooldown[2] end
+    end
+    popup.cooldown:SetLabel(TEXT.PICK_COOLDOWN)
+end
+
+local function FillPlayers()
+    wipe(popup.players)
+    wipe(popup.classOf)
+    local units = { "player" }
+    if IsInRaid() then
+        units[1] = nil
+        for i = 1, GetNumGroupMembers() do units[i] = "raid" .. i end
+    else
+        for i = 1, GetNumSubgroupMembers() do units[#units + 1] = "party" .. i end
+    end
+    for _, unit in ipairs(units) do
+        local name = UnitName(unit)
+        if name then
+            popup.players[#popup.players + 1] = name
+            popup.classOf[name] = select(2, UnitClass(unit))
+        end
+    end
+    table.sort(popup.players)
+    popup.player:SetLabel(TEXT.PICK_PLAYER)
+    FillCooldowns()
+end
+
+local function ShowPopup(row, defaults, title)
     popup.note = CurrentSet()
     popup.base = popup.note.text
     popup.line = row and row.line
-    popup.title:SetText(row and TEXT.EDIT_TITLE or TEXT.ADD_TITLE)
+    popup.title:SetText(row and TEXT.EDIT_TITLE or title or TEXT.ADD_TITLE)
+    FillPlayers()
     popup.save:SetLabel(row and TEXT.SAVE or TEXT.ADD)
     popup.delete:SetShown(row ~= nil)
     local fields = row and row.fields or defaults
@@ -555,10 +607,18 @@ end
 
 function OnCastDown(self, button)
     if button == "RightButton" then return StartDrag("pan") end
-    if not editing then return end
+    if not editing then
+        if button == "LeftButton" and not data.readOnly then
+            local info = self.info
+            ShowPopup(nil, { ph = info.phase ~= 1 and tostring(info.phase) or "", time = tostring(info.time),
+                tag = viewAll and "everyone" or UnitName("player"), text = self.row.name },
+                TEXT.ASSIGN_TITLE:format(self.row.name))
+        end
+        return
+    end
     if button == "MiddleButton" then return SaveText(Notes.RemoveLine(data.note.text, self.info.line)) end
     local fromRight = self:GetRight() - GetCursorPosition() / view:GetEffectiveScale()
-    StartDrag(fromRight < EDGE_GRAB and "length" or "cast", self, { width = self:GetWidth(), x = X(self.at) })
+    StartDrag(fromRight < math.min(EDGE_GRAB, self:GetWidth() / 3) and "length" or "cast", self, { width = self:GetWidth(), x = X(self.at) })
 end
 
 function OnFlagDown(self, button)
@@ -613,6 +673,14 @@ local function AddRow()
         top = math.max(top, tonumber(row.key:match("^c(%d+)$")) or 0)
     end
     SaveText((Notes.InsertLine(data.note.text, Notes.RowLine("c" .. (top + 1), TEXT.NEW_ROW), data.encounterID)))
+end
+
+local function UseBuiltIn()
+    local text = data.note.text
+    for _, cast in ipairs(Notes.BuiltIn(data.encounterID)) do
+        text = (Notes.InsertLine(text, Notes.CastLine(cast.row, cast.phase, cast.time, NEW_CAST_DUR), data.encounterID))
+    end
+    SaveText(text)
 end
 
 local function AddPhase()
@@ -752,6 +820,7 @@ local function Buttons()
     sendButton:SetShown(data ~= nil and data.entry.kind == "shared")
     editButton:SetShown(data ~= nil and not data.readOnly)
     phaseButton:SetShown(editing and data ~= nil and data.encounterID ~= nil)
+    phaseButton.builtIn:SetShown(phaseButton:IsShown() and #data.timings.casts == 0 and Notes.BuiltIn(data.encounterID) ~= nil)
     hint:SetText(editing and TEXT.HINT_EDIT or TEXT.HINT_VIEW)
 end
 
@@ -779,7 +848,7 @@ local function Render()
     hint:SetShown(ready)
     message:SetShown(not ready)
     message:SetText(data and TEXT.NO_BOSS or TEXT.NO_SETS)
-    if not ready then renamer:Hide() end
+    renamer:Hide()
     Buttons()
     Draw()
 end
@@ -816,9 +885,28 @@ local function BuildPopup()
     Paint(popup, PANEL, AIR)
     popup.title = Label(popup, UI.TITLE_SIZE, INK)
     popup.title:SetPoint("TOPLEFT", PAD, -PAD)
-    popup.boxes = {}
+    popup.boxes, popup.box = {}, {}
     local cell = (POPUP_WIDTH - PAD * 2 - GAP * 3) / 4
-    local column, line = 0, 0
+    local top = -(PAD + UI.TITLE_SIZE + GAP * 2)
+    popup.players, popup.classOf, popup.cooldowns = {}, {}, {}
+    popup.player = UI.Dropdown(popup, popup.players, TEXT.PICK_PLAYER, function(name)
+        popup.box.tag:SetText(name)
+        FillCooldowns(popup.classOf[name])
+    end)
+    popup.cooldown = UI.Dropdown(popup, popup.cooldowns, TEXT.PICK_COOLDOWN, function(name)
+        for _, cooldown in ipairs(COOLDOWNS) do
+            if cooldown[2] == name then popup.box.spellid:SetText(cooldown[3]) end
+        end
+    end)
+    for i, pick in ipairs({ { popup.player, TEXT.PLAYER }, { popup.cooldown, TEXT.COOLDOWN } }) do
+        local x = PAD + (i - 1) * 2 * (cell + GAP)
+        local label = Label(popup, UI.SMALL_SIZE, MUTE)
+        label:SetPoint("TOPLEFT", x, top)
+        label:SetText(pick[2])
+        pick[1]:SetPoint("TOPLEFT", x, top - 16)
+        pick[1]:SetWidth(cell * 2 + GAP)
+    end
+    local column, line = 0, 1
     for i = 1, #FIELDS do
         local field = FIELDS[i]
         local span = field.span or 1
@@ -836,6 +924,7 @@ local function BuildPopup()
         well.box:SetScript("OnEscapePressed", function() popup:Hide() end)
         well.box:SetScript("OnTabPressed", function() popup.boxes[i % #FIELDS + 1]:SetFocus() end)
         popup.boxes[i] = well.box
+        popup.box[field.key] = well.box
         column = column + span
     end
     popup.save = Button(popup, TEXT.SAVE, true, ApplyPopup)
@@ -869,6 +958,7 @@ local function BuildToolbar()
         for i, name in ipairs(bossNames) do
             if name == value then bossIndex = i end
         end
+        popup:Hide()
         Render()
     end)
     bossDropdown:SetWidth(DROPDOWN_WIDTH * 0.75)
@@ -882,14 +972,15 @@ local function BuildToolbar()
     sendButton:SetPoint("TOPRIGHT", -PAD, -TOOLBAR_TOP)
     simButton = Button(page, TEXT.SIM, false, OnSimulate)
     simButton:SetPoint("RIGHT", sendButton, "LEFT", -GAP, 0)
-    editButton = Button(page, TEXT.EDIT, false, function()
+    editButton = Button(page, TEXT.EDIT, true, function()
         editing = not editing
-        renamer:Hide()
         Render()
     end)
     editButton:SetPoint("RIGHT", simButton, "LEFT", -GAP, 0)
     phaseButton = Button(page, TEXT.ADD_PHASE, false, AddPhase)
     phaseButton:SetPoint("RIGHT", editButton, "LEFT", -GAP, 0)
+    phaseButton.builtIn = Button(page, TEXT.BUILT_IN, false, UseBuiltIn)
+    phaseButton.builtIn:SetPoint("RIGHT", phaseButton, "LEFT", -GAP, 0)
 end
 
 local function BuildBox()
@@ -935,6 +1026,7 @@ local function BuildOverlay()
     cursorTime = CreateFrame("Frame", nil, overlay, "BackdropTemplate")
     cursorTime:SetSize(48, 18)
     cursorTime:SetPoint("BOTTOM", cursorLine, "BOTTOM", 0, 4)
+    cursorTime.flat = true
     Paint(cursorTime, { 0, 0, 0 }, RULE)
     cursorTime.text = Label(cursorTime, UI.SMALL_SIZE, INK)
     cursorTime.text:SetPoint("CENTER")
@@ -944,6 +1036,7 @@ local function BuildOverlay()
     playhead:Hide()
     badge = CreateFrame("Frame", nil, overlay, "BackdropTemplate")
     badge:SetHeight(18)
+    badge.flat = true
     Paint(badge, { 0.3, 0.1, 0.11 }, UI.BAD)
     badge.text = Label(badge, UI.SMALL_SIZE, INK)
     badge.text:SetPoint("CENTER")
@@ -1002,8 +1095,12 @@ RT.Window.AddPage("timeline", "Timeline", {
         drag = nil
     end,
 })
-RT.Listen("NotesChanged", Render)
+RT.Listen("NotesChanged", function()
+    drag = nil
+    Render()
+end)
 RT.Listen("TestEnded", function()
+    if not page then return end
     StopFollowing()
     Render()
 end)

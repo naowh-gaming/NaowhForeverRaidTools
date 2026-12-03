@@ -168,4 +168,9 @@ eq(#Notes.Parse(inserted).timings[1].casts, 1, "so it belongs to that boss")
 eq(select(2, Notes.InsertLine(twoBosses, "x", 2)), 5, "the last boss's section ends with the note")
 eq(select(2, Notes.AddReminder(twoBosses, 1)), 3, "a new reminder joins its boss's section")
 
+RT.BossTimes = { [7] = { { 18435, 2, 13 } } }
+local builtIn = Notes.BuiltIn(7)
+eq(builtIn[1].row .. "/" .. builtIn[1].phase .. "/" .. builtIn[1].time, "18435/2/13", "built-in times read as note casts")
+eq(Notes.BuiltIn(8), nil, "a boss with no built-in times has none")
+
 print(("test-notes: %d checks passed"):format(checks))

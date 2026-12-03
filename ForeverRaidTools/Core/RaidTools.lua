@@ -24,6 +24,9 @@ local TEXT_BREAK_OVER = "Break over."
 local TEXT_BREAK_CANCEL = "Break cancelled."
 local TEXT_BREAK_LEFT = "Break: %s left."
 local TEXT_BREAK_USAGE = "Type /frt break 5 for a 5 minute break, or /frt break 0 to cancel."
+local TEXT_PULL_USAGE = "Type /frt pull 10 for a 10 second pull timer, or /frt pull 0 to cancel."
+local TEXT_PULL_LEAD = "In a raid, only the leader or an assistant can start a pull timer."
+local MAX_PULL_SECONDS = 60
 local TEXT_INVITED = "Invited %d guild members."
 local TEXT_NO_GUILD = "You are not in a guild."
 local TEXT_PROMOTED = "Promoted %d raiders."
@@ -35,6 +38,7 @@ local events = CreateFrame("Frame")
 local bar
 local breakEnds, breakLength, breakMine
 local printed = {}
+local pullCounts = {}
 local convertPending = false
 local sinceTick = 0
 local Apply
@@ -138,8 +142,9 @@ local function StyleBar()
     bar.border:SetShown(settings.breakBorder)
     bar:SetStatusBarTexture(RT.Media.Texture(settings.breakTexture))
     bar:SetStatusBarColor(AIR[1], AIR[2], AIR[3])
-    bar.name:SetFont(font, BAR_FONT, "OUTLINE")
-    bar.time:SetFont(font, BAR_FONT, "OUTLINE")
+    local flags = RT.Media.Flags("OUTLINE", settings.breakSlug)
+    bar.name:SetFont(font, BAR_FONT, flags)
+    bar.time:SetFont(font, BAR_FONT, flags)
 end
 
 local function BuildBar()
@@ -227,6 +232,33 @@ function RaidTools.Break(argument)
     StartBreak(seconds, true)
 end
 
+function RaidTools.Pull(argument)
+    local seconds = (argument or "") == "" and S().pullSeconds or tonumber(argument)
+    if not seconds or seconds < 0 or seconds > MAX_PULL_SECONDS then
+        RT.Print(TEXT_PULL_USAGE)
+        return
+    end
+    if IsInRaid() and not RT.CanLead() then
+        RT.Print(TEXT_PULL_LEAD)
+        return
+    end
+    C_PartyInfo.DoCountdown(math.floor(seconds))
+end
+
+local function StopPullCount()
+    for i = #pullCounts, 1, -1 do
+        pullCounts[i]:Cancel()
+        pullCounts[i] = nil
+    end
+end
+
+local function CountPull(remaining)
+    StopPullCount()
+    for n = math.min(S().pullCount, math.floor(remaining)), 1, -1 do
+        pullCounts[#pullCounts + 1] = C_Timer.NewTimer(remaining - n, function() Display.Count(n) end)
+    end
+end
+
 function Apply()
     local settings = S()
     local function Want(event, on)
@@ -263,6 +295,10 @@ events:SetScript("OnEvent", function(_, event, a, b, _, _, e)
         end
     elseif event == "ENCOUNTER_END" then
         if e == 1 and RT.InRaidInstance() then Display.Notice(TEXT_LOOT, LOOT_SECONDS) end
+    elseif event == "START_PLAYER_COUNTDOWN" then
+        CountPull(b)
+    elseif event == "CANCEL_PLAYER_COUNTDOWN" then
+        StopPullCount()
     end
 end)
 
@@ -276,4 +312,8 @@ RT.Listen("Unlocked", function(unlocked)
         bar:Hide()
     end
 end)
-RT.OnReady(Apply)
+RT.OnReady(function()
+    events:RegisterEvent("START_PLAYER_COUNTDOWN")
+    events:RegisterEvent("CANCEL_PLAYER_COUNTDOWN")
+    Apply()
+end)

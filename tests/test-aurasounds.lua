@@ -44,6 +44,10 @@ local parsed = A.Parse(A.Line(entry) .. "\r\njunk\naurasound:5;on:Applied;sound:
 eq(#parsed, 2, "unknown sounds, unknown events and long throttles are dropped")
 eq(parsed[1].event .. parsed[1].sound .. parsed[1].throttle, "Stack gainBell2", "a line reads back")
 eq(parsed[2].spellID, 8, "the last good line")
+eq(parsed[1].boss, nil, "a line with no boss has none")
+local bossLine = A.Line({ spellID = 18431, event = "Applied", sound = "Bell", throttle = 0, boss = "Onyxia" })
+eq(bossLine, "aurasound:18431;on:Applied;sound:Bell;throttle:0;boss:Onyxia;", "a boss sound keeps its boss")
+eq(A.Parse(bossLine)[1].boss, "Onyxia", "and reads it back")
 
 A.Add(900101, "Applied", "Bell", 2)
 eq(added[1], "0 player 900101 566564 SFX 2", "what the game is told")

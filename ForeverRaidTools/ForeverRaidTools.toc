@@ -1,13 +1,16 @@
 ## Interface: 16001
-## Title: Forever Raid Tools
+## Title: NF Raid Tools
+## IconTexture: Interface\AddOns\ForeverRaidTools\Media\NaowhLogo
 ## Notes: Raid reminders and boss bars for Forever raids. /frt
 ## Author: Naowh
 ## Version: 0.1.0
 ## LoadSavedVariablesFirst: 1
 ## SavedVariables: ForeverRaidToolsDB
+## OptionalDeps: NaowhUI_Media
 
 Core\Host.lua
 Core\RaidData.lua
+Core\BossTimes.lua
 Core\Media.lua
 Core\Notes.lua
 Core\Alerts.lua
@@ -26,6 +29,14 @@ Core\Versions.lua
 Core\Assignments.lua
 Core\AuraSounds.lua
 Core\RaidTools.lua
+Core\Recorder.lua
+Core\BossStats.lua
+Core\BossBlock.lua
+Core\OnScreenNote.lua
+Core\Markers.lua
+Core\BuffData.lua
+Core\Buffs.lua
+Display\BuffRow.lua
 Core\RaidList.lua
 Kit\Kit.lua
 Kit\View\View.lua
@@ -43,15 +54,19 @@ UI\MinimapButton.lua
 UI\HomePage.lua
 UI\NotesPage.lua
 UI\Timeline.lua
+UI\BossAuras.lua
+UI\TimesList.lua
 UI\AlertsPage.lua
 UI\AuraSoundsPage.lua
 UI\AuraTrackingPage.lua
 UI\AuraGlowsPage.lua
+UI\BuffsPage.lua
 UI\ReadyPage.lua
 UI\AssignmentsPage.lua
 UI\InterruptsPage.lua
 UI\RaidToolsPage.lua
-UI\Displays.lua
+UI\ReminderDefaults.lua
+UI\BossBarsPage.lua
 UI\ProfilesPage.lua
 UI\NicknamesPage.lua
 UI\VersionsPage.lua

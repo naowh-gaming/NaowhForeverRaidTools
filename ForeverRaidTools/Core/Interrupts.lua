@@ -8,7 +8,6 @@ local Notes, Store, Display = RT.Notes, RT.Store, RT.Display
 
 local UNITS = { Target = "target", Focus = "focus", ["Boss 1"] = "boss1" }
 local SWAP_EVENT = { target = "PLAYER_TARGET_CHANGED", focus = "PLAYER_FOCUS_CHANGED" }
-local NAME_GAP = 8
 local STEP_SECONDS = 4
 local SAMPLE = { slot = 1, name = "Quillon", next = true }
 local STUDIO = { 0.031, 0.035, 0.047 }
@@ -70,7 +69,6 @@ local function Build()
     box.number = box:CreateFontString(nil, "OVERLAY")
     box.number:SetPoint("CENTER")
     box.name = box:CreateFontString(nil, "OVERLAY")
-    box.name:SetPoint("LEFT", box, "RIGHT", NAME_GAP, 0)
     box.name:SetJustifyH("LEFT")
     box:Hide()
 end
@@ -86,10 +84,12 @@ local function Paint(state)
     box.bg:SetTexture(RT.Media.Texture(S.texture))
     box.bg:SetVertexColor(colour.r, colour.g, colour.b)
     local font = RT.Media.Font(S.font)
-    box.number:SetFont(font, S.numberSize, "")
+    box.number:SetFont(font, S.numberSize, RT.Media.Flags("", S.slug))
     box.number:SetTextColor(ink[1], ink[2], ink[3])
     box.number:SetText(state.slot)
-    box.name:SetFont(font, S.nameSize, "OUTLINE")
+    box.name:SetFont(font, S.nameSize, RT.Media.Flags("OUTLINE", S.slug))
+    box.name:ClearAllPoints()
+    box.name:SetPoint("LEFT", box, "RIGHT", S.spacing, 0)
     box.name:SetShown(S.showName)
     box.name:SetText(state.mine and TEXT_NOW or state.next and state.name .. "\n" .. TEXT_NEXT or state.name)
     box:Show()

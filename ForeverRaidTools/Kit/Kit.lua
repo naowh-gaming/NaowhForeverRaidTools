@@ -12,7 +12,7 @@ local ROUND = 0.5
 local CHEVRON_DOWN = -math.pi / 2
 local PICK_TOLERANCE = 1 / 255
 local MAX_FRAME_LEVEL = 9999
-local BUTTON_TEXT_SIZE, BUTTON_REST_ALPHA, BUTTON_TEXT_PAD = 12, 0.9, 8
+local BUTTON_TEXT_SIZE, BUTTON_TEXT_PAD = 12, 8
 local DROPDOWN_W, DROPDOWN_H, DROPDOWN_TEXT_SIZE = 160, 24, 12
 local DROPDOWN_TEXT_X, DROPDOWN_ARROW_ROOM, DROPDOWN_ARROW, DROPDOWN_ARROW_X = 8, 18, 10, 7
 local SLIDER_TEXT_SIZE, SLIDER_BOX_INSET, SLIDER_MIN_FILL = 12, 4, 0.001
@@ -116,13 +116,15 @@ function ns.Border(frame, color, alpha)
     return border
 end
 
-function ns.Button(parent, text, w, h, onClick)
+-- A plain button is grey; the rest are the accent blue.
+function ns.Button(parent, text, w, h, onClick, plain)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(w, h)
-    local bg = ns.Solid(btn, "BACKGROUND", T.panel, BUTTON_REST_ALPHA)
+    local fill = plain and T.grey or T.accent
+    local bg = ns.Solid(btn, "BACKGROUND", fill, 1)
     bg:SetAllPoints()
-    local border = ns.Border(btn, T.line)
-    local lbl = ns.Font(btn, BUTTON_TEXT_SIZE)
+    local border = ns.Border(btn, fill)
+    local lbl = ns.Font(btn, BUTTON_TEXT_SIZE, nil, plain and T.fg or T.bg)
     lbl:SetPoint("CENTER")
     hooksecurefunc(lbl, "SetText", function()
         local need = lbl:GetStringWidth()
@@ -132,12 +134,15 @@ function ns.Button(parent, text, w, h, onClick)
     btn.label = lbl
     btn:SetScript("OnClick", function() if onClick then onClick() end end)
     btn:SetScript("OnEnter", function()
-        bg:SetColorTexture(T.panel.r, T.panel.g, T.panel.b, 1)
-        border:SetColor(T.accent.r, T.accent.g, T.accent.b, 1)
+        if plain then
+            border:SetColor(T.muted.r, T.muted.g, T.muted.b)
+        else
+            bg:SetColorTexture(T.accentSoft.r, T.accentSoft.g, T.accentSoft.b, 1)
+        end
     end)
     btn:SetScript("OnLeave", function()
-        bg:SetColorTexture(T.panel.r, T.panel.g, T.panel.b, BUTTON_REST_ALPHA)
-        border:SetColor(T.line.r, T.line.g, T.line.b, 1)
+        border:SetColor(fill.r, fill.g, fill.b)
+        bg:SetColorTexture(fill.r, fill.g, fill.b, 1)
     end)
     return btn
 end

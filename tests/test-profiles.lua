@@ -17,7 +17,7 @@ local RT = {
     DB = function() return db end,
     AuraSounds = { Export = function() return "aurasound:1;" end, Import = function(text) importedSounds = text return 1 end },
     WINDOW_SCALES = { "100%" },
-    Media = { BORDERS = { "Solid", "Pixels" } },
+    Media = { BORDERS = { "Solid", "Pixels" }, POSITIONS = { "Center", "Top" } },
     Char = function() return char end,
     Schema = function() return schema end,
     Settings = function() return db.profiles[char.profile] end,

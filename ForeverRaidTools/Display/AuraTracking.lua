@@ -12,11 +12,16 @@ local BASE = 40
 local SPACING = 2
 local EDGE = 1
 local COUNT_SIZE = 14
+local HANDLE_WIDTH, HANDLE_HEIGHT, HANDLE_FONT = 150, 22, 13
 local GROUP = "auras"
 local UNITS = { Player = "player", Target = "target", Focus = "focus" }
 local NEW_DISPLAY = {
     name = "My debuffs", enabled = true, unit = "Player", kind = "Debuffs", mine = false, spellIDs = "",
     max = 6, size = 40, grow = "Right", x = 0, y = -120,
+}
+local BOSS_DEBUFFS = {
+    name = "Boss debuffs on me", enabled = true, unit = "Player", kind = "Boss debuffs", mine = false, spellIDs = "",
+    max = 6, size = 48, grow = "Right", x = 0, y = -180,
 }
 local FIELDS = { "name", "enabled", "unit", "kind", "mine", "spellIDs", "max", "size", "grow", "x", "y" }
 
@@ -36,6 +41,12 @@ end
 function AuraTracking.Filter(display)
     local filter = display.kind == "Buffs" and "HELPFUL" or "HARMFUL"
     return display.mine and filter .. "|PLAYER" or filter
+end
+
+function AuraTracking.Candidates(display)
+    if display.kind == "Boss debuffs" then return { isBossAura = true } end
+    local ids = AuraTracking.SpellIDs(display.spellIDs)
+    return ids and { includeSpellIDs = ids } or nil
 end
 
 function AuraTracking.SpellIDs(text)
@@ -83,10 +94,18 @@ local function Layout(grow)
 end
 
 local function PaintHolder(slot)
-    slot.holder:EnableMouse(unlocked and slot.display ~= nil)
-    slot.box:SetShown(unlocked and slot.display ~= nil)
-    slot.title:SetShown(unlocked and slot.display ~= nil)
-    if slot.display then slot.title:SetText(slot.display.name) end
+    local shown = unlocked and slot.display ~= nil
+    slot.holder:EnableMouse(shown)
+    slot.box:SetShown(shown)
+    slot.handle:SetShown(shown)
+    if not slot.display then return end
+    slot.title:SetText(slot.display.name)
+    slot.handle:ClearAllPoints()
+    if slot.display.grow == "Up" then
+        slot.handle:SetPoint("TOPLEFT", slot.holder, "BOTTOMLEFT")
+    else
+        slot.handle:SetPoint("BOTTOMLEFT", slot.holder, "TOPLEFT")
+    end
 end
 
 local function NewSlot()
@@ -95,25 +114,38 @@ local function NewSlot()
     holder:SetMovable(true)
     holder:SetClampedToScreen(true)
     holder:RegisterForDrag("LeftButton")
-    holder:SetScript("OnDragStart", holder.StartMoving)
-    holder:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local x, y = self:GetCenter()
+    local function Start() holder:StartMoving() end
+    local function Stop()
+        holder:StopMovingOrSizing()
+        local x, y = holder:GetCenter()
         local cx, cy = UIParent:GetCenter()
         slot.display.x, slot.display.y = math.floor(x - cx + 0.5), math.floor(y - cy + 0.5)
         applied = nil
         AuraTracking.Apply()
-    end)
+    end
+    holder:SetScript("OnDragStart", Start)
+    holder:SetScript("OnDragStop", Stop)
     slot.holder = holder
     slot.box = holder:CreateTexture(nil, "BACKGROUND")
     slot.box:SetAllPoints()
     slot.box:SetTexture(WHITE)
     slot.box:SetVertexColor(AIR[1], AIR[2], AIR[3], 0.9)
-    slot.title = holder:CreateFontString(nil, "OVERLAY")
-    slot.title:SetFont(FONT, 11, "")
+    local handle = CreateFrame("Frame", nil, holder)
+    handle:SetSize(HANDLE_WIDTH, HANDLE_HEIGHT)
+    handle:EnableMouse(true)
+    handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart", Start)
+    handle:SetScript("OnDragStop", Stop)
+    local fill = handle:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints()
+    fill:SetColorTexture(AIR[1], AIR[2], AIR[3])
+    slot.handle = handle
+    slot.title = handle:CreateFontString(nil, "OVERLAY")
+    slot.title:SetFont(FONT, HANDLE_FONT, "")
     slot.title:SetTextColor(AIR_INK[1], AIR_INK[2], AIR_INK[3])
     slot.title:SetPoint("CENTER")
-    slot.title:SetWidth(BASE * 3)
+    slot.title:SetWidth(HANDLE_WIDTH - 8)
+    slot.title:SetWordWrap(false)
 
     local container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
     container:SetEditModePreviewEnabled(false)
@@ -147,8 +179,7 @@ local function Configure(slot, display, active)
     container:SetUnit(UNITS[display.unit])
     container:SetAuraGroupFilterString(GROUP, AuraTracking.Filter(display))
     container:SetAuraGroupMaxFrameCount(GROUP, display.max)
-    local ids = AuraTracking.SpellIDs(display.spellIDs)
-    container:SetAuraGroupCandidateFilters(GROUP, ids and { includeSpellIDs = ids } or nil)
+    container:SetAuraGroupCandidateFilters(GROUP, AuraTracking.Candidates(display))
     container:SetEnabled(active and display.enabled)
 end
 
@@ -170,9 +201,14 @@ function AuraTracking.Apply()
     RT.Fire("AuraTrackingChanged")
 end
 
-function AuraTracking.Add()
+local function Copy(from)
     local display = {}
-    for key, value in pairs(NEW_DISPLAY) do display[key] = value end
+    for key, value in pairs(from) do display[key] = value end
+    return display
+end
+
+function AuraTracking.Add(from)
+    local display = Copy(from or NEW_DISPLAY)
     table.insert(AuraTracking.List(), display)
     AuraTracking.Apply()
     return display
@@ -196,7 +232,23 @@ RT.Listen("Unlocked", function(on)
     unlocked = on
     for i = 1, #slots do PaintHolder(slots[i]) end
 end)
+function AuraTracking.BossDebuffs()
+    local list = AuraTracking.List()
+    for i = 1, #list do
+        if list[i].kind == "Boss debuffs" then return list[i] end
+    end
+end
+
+function AuraTracking.AddBossDebuffs()
+    return AuraTracking.Add(BOSS_DEBUFFS)
+end
+
 RT.OnReady(function()
+    local db = RT.DB()
+    if not db.bossDebuffsAdded then
+        db.bossDebuffsAdded = true
+        if not AuraTracking.BossDebuffs() then table.insert(AuraTracking.List(), 1, Copy(BOSS_DEBUFFS)) end
+    end
     events:RegisterEvent("PLAYER_ENTERING_WORLD")
     events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 end)

@@ -1,4 +1,4 @@
--- Display.lua: the in-combat reminder displays (text, bars, icons), their speech, and the unlock mode that moves them.
+-- Display.lua: the in-combat reminder displays (text, bars, icons, circles), their speech and sounds, raid frame glows, and the unlock mode that moves them.
 local _, RT = ...
 
 local Display = {}
@@ -23,6 +23,7 @@ local BAR_INSET = 10
 local ICON_CROP = 0.08
 local EDGE = 1
 local PIXELS_EDGE, PIXELS_LEVEL = 16, 10
+local FRAME_BORDER = "Pixels Textured"
 local NAME_GAP = 3
 local DECIMALS_UNDER = 3
 local GO_UNDER = 0.5
@@ -32,11 +33,15 @@ local RING_BACK_ALPHA = 0.6
 local BACKING_PAD, BACKING_ALPHA = 6, 0.8
 local HANDLE_FONT = 13
 local PREVIEW_LOOP = 8
+local TICK_WIDTH, TICK_ALPHA = 2, 0.8
+local GLOW_SIZE, GLOW_LEVEL = 2, 10
+local GLOW_COLOUR = { r = 0.078, g = 0.961, b = 0.341 }
+local SOUND_CHANNEL = "Master"
 
 local KINDS = { "Text", "Bar", "Icon", "Circle" }
-local ANCHORS = { "Text", "Bar", "Icon", "Circle", "Notice", "Interrupt", "Break", "BossBar", "BossEmph" }
+local ANCHORS = { "Text", "Bar", "Icon", "Circle", "Notice", "Interrupt", "Break", "BossBar", "BossEmph", "Note", "TargetMarkers", "WorldMarkers", "Buffs" }
 local STYLE_KEY = { Text = "text", Bar = "bar", Icon = "icon", Circle = "circle" }
-local ANCHOR_LABEL = { Text = "Text reminders", Bar = "Bar reminders", Icon = "Icon reminders", Circle = "Circle reminders", Notice = "Ready check text", Interrupt = "Interrupts", Break = "Break timer", BossBar = "Boss bars", BossEmph = "Emphasized boss bars" }
+local ANCHOR_LABEL = { Text = "Text reminders", Bar = "Bar reminders", Icon = "Icon reminders", Circle = "Circle reminders", Notice = "Ready check text", Interrupt = "Interrupts", Break = "Break timer", BossBar = "Boss bars", BossEmph = "Emphasized boss bars", Note = "Raid note on screen", TargetMarkers = "Target markers", WorldMarkers = "World markers", Buffs = "Buffs and consumables" }
 local TEXT_EDIT = "Edit"
 local NOTICE_SAMPLE = "Missing: Neck\nDurability 18%\nYou are in group 2"
 local PREVIEW = {
@@ -51,6 +56,7 @@ local PREVIEW = {
 
 local root
 local anchors, pools, active = {}, {}, {}
+local glows = {}
 local unlocked = false
 local previewTimer
 local notice, noticeBack, noticeTimer
@@ -79,10 +85,35 @@ end
 
 Display.Speak = Speak
 
-local function Remaining(seconds)
+-- NaowhUI_Media ships the numbers 1 to 10 spoken, with separate Korean and Chinese recordings.
+local NAOWH_NUMBER = "Interface\\AddOns\\NaowhUI_Media\\Shared\\Sounds\\%d%s.ogg"
+local ASIAN = { koKR = true, zhCN = true, zhTW = true }
+
+function Display.Count(n)
+    if RT.Settings().countVoice == "Naowh" and n <= 10 and C_AddOns.IsAddOnLoaded("NaowhUI_Media") then
+        PlaySoundFile(NAOWH_NUMBER:format(n, ASIAN[GetLocale()] and "Asia" or ""), SOUND_CHANNEL)
+    else
+        Speak(tostring(n))
+    end
+end
+
+local function Remaining(seconds, hide)
+    if hide then return "" end
+    if seconds <= 0 then return "0" end
     if seconds < DECIMALS_UNDER then return ("%.1f"):format(seconds) end
     return tostring(ceil(seconds))
 end
+
+local function SoundID(sound)
+    return sound and (tonumber(sound) or RT.AuraSounds.SoundID(sound))
+end
+
+local function PlaySound(sound)
+    local id = SoundID(sound)
+    if id then PlaySoundFile(id, SOUND_CHANNEL) end
+end
+
+Display.PlaySound = PlaySound
 
 local function Label(parent, size, flags)
     local fs = parent:CreateFontString(nil, "OVERLAY")
@@ -113,6 +144,7 @@ local function Border(frame, around)
         end
     end
     function border:SetShown(shown)
+        shown = shown and self.name ~= Media.NONE
         solid:SetShown(shown and not self.textured)
         art:SetShown(shown and self.textured)
     end
@@ -120,6 +152,13 @@ local function Border(frame, around)
 end
 
 Display.Border = Border
+
+function Display.FrameBorder(frame)
+    local border = Border(frame)
+    border:SetStyle(FRAME_BORDER)
+    border:SetShown(true)
+    return border
+end
 
 local function Backing(parent, text)
     local back = parent:CreateTexture(nil, "BACKGROUND")
@@ -131,7 +170,7 @@ end
 
 local function ShowBacking(back, shown)
     back:SetShown(shown and back.on)
-    back.border:SetShown(shown and back.on and back.bordered)
+    back.border:SetShown(shown and back.bordered)
 end
 
 local function StyleBacking(back, style)
@@ -142,6 +181,8 @@ local function StyleBacking(back, style)
     back:SetTexture(Media.Texture(style.back))
     back:SetVertexColor(c.r, c.g, c.b, BACKING_ALPHA)
 end
+
+Display.Backing, Display.ShowBacking, Display.StyleBacking = Backing, ShowBacking, StyleBacking
 
 local build = {}
 
@@ -154,12 +195,12 @@ function build.Text(parent)
         StyleBacking(self.back, style)
         ShowBacking(self.back, true)
         self:SetSize(TEXT_WIDTH, style.size)
-        self.label:SetFont(Media.Font(style.font), style.size, "THICKOUTLINE")
+        self.label:SetFont(Media.Font(style.font), style.size, Media.Flags("THICKOUTLINE", style.slug))
         self.stepY = style.size + style.spacing
     end
     function f:Paint(item, left, style)
-        self.label:SetText(item.text .. " " .. Remaining(left))
-        local c = item.colour or style.colour
+        self.label:SetText(item.text .. " " .. Remaining(left, item.hideTimer))
+        local c = item.ink or item.colour or style.colour
         self.label:SetTextColor(c.r, c.g, c.b, c.a or 1)
     end
     return f
@@ -182,20 +223,41 @@ function build.Bar(parent)
     f.name:SetPoint("LEFT", BAR_INSET, 0)
     f.time = Label(f.fill, 12, "")
     f.time:SetPoint("RIGHT", -BAR_INSET, 0)
+    f.ticks = {}
     function f:Style(style)
+        self.fillWidth = style.width - BAR_EDGE
         self:SetSize(style.width, style.height)
         self.border:SetStyle(style.borderStyle)
         self.border:SetShown(style.border)
         local font = Media.Font(style.font)
         self.fill:SetStatusBarTexture(Media.Texture(style.texture))
-        self.name:SetFont(font, style.size, "")
-        self.time:SetFont(font, style.size, "")
+        self.name:SetFont(font, style.size, Media.Flags("", style.slug))
+        self.time:SetFont(font, style.size, Media.Flags("", style.slug))
         self.stepY = style.height + style.spacing
+    end
+    function f:Start(item)
+        local ticks = item.ticks or {}
+        for i = 1, math.max(#ticks, #self.ticks) do
+            local tick = self.ticks[i]
+            if not tick and ticks[i] then
+                tick = self.fill:CreateTexture(nil, "OVERLAY")
+                tick:SetColorTexture(1, 1, 1, TICK_ALPHA)
+                tick:SetWidth(TICK_WIDTH)
+                self.ticks[i] = tick
+            end
+            local at = ticks[i]
+            tick:SetShown(at ~= nil and at < item.duration)
+            if at then
+                tick:ClearAllPoints()
+                tick:SetPoint("TOP", self.fill, "TOPLEFT", self.fillWidth * at / item.duration, 0)
+                tick:SetPoint("BOTTOM", self.fill, "BOTTOMLEFT", self.fillWidth * at / item.duration, 0)
+            end
+        end
     end
     function f:Paint(item, left, style)
         local go = left <= GO_UNDER
         local c = item.colour or style.fill
-        local ink = style.ink
+        local ink = item.ink or style.ink
         self.back:SetColorTexture(STUDIO[1], STUDIO[2], STUDIO[3], go and 0 or 0.9)
         if go then
             self.fill:SetStatusBarColor(AIR[1], AIR[2], AIR[3])
@@ -211,7 +273,7 @@ function build.Bar(parent)
             self.time:SetTextColor(ink.r, ink.g, ink.b)
         end
         self.name:SetText(item.text)
-        self.time:SetText(Remaining(left))
+        self.time:SetText(Remaining(left, item.hideTimer))
     end
     return f
 end
@@ -227,7 +289,6 @@ function build.Icon(parent)
     f.swipe:SetHideCountdownNumbers(true)
     f.swipe:Show()
     f.time = Label(f.swipe, 12)
-    f.time:SetPoint("BOTTOMRIGHT", -2, 2)
     f.name = Label(f, 12)
     f.name:SetPoint("TOP", f, "BOTTOM", 0, -NAME_GAP)
     function f:Style(style)
@@ -235,22 +296,27 @@ function build.Icon(parent)
         self.border:SetStyle(style.borderStyle)
         self.border:SetShown(style.border)
         local font, ink = Media.Font(style.font), style.ink
-        self.name:SetFont(font, style.size, "OUTLINE")
-        self.time:SetFont(font, style.timerSize, "OUTLINE")
+        self.name:SetFont(font, style.size, Media.Flags("OUTLINE", style.slug))
+        self.time:SetFont(font, style.timerSize, Media.Flags("OUTLINE", style.slug))
         self.name:SetTextColor(ink.r, ink.g, ink.b)
         self.time:SetTextColor(ink.r, ink.g, ink.b)
         self.time:SetShown(style.showTimer)
-        self.swipe:SetDrawSwipe(style.showSwipe)
+        local point = Media.Point(style.timerAt)
+        self.time:ClearAllPoints()
+        self.time:SetPoint(point, self, point, style.timerX, style.timerY)
+        self.showSwipe = style.showSwipe
         self.stepX = style.width + style.spacing
         self.stepY = style.height + style.spacing + style.size + NAME_GAP
     end
     function f:Start(item)
         self.icon:SetTexture(item.icon or QUESTION_MARK_ICON)
+        self.swipe:SetDrawSwipe(self.showSwipe and not item.hideSwipe)
         self.swipe:SetCooldown(item.expires - item.duration, item.duration)
         self.name:SetText(item.text)
+        if item.ink then self.name:SetTextColor(item.ink.r, item.ink.g, item.ink.b) end
     end
-    function f:Paint(_, left)
-        self.time:SetText(Remaining(left))
+    function f:Paint(item, left)
+        self.time:SetText(Remaining(left, item.hideTimer))
     end
     return f
 end
@@ -276,8 +342,8 @@ function build.Circle(parent)
         self.swipe:SetSwipeTexture(shape)
         self.stepX, self.stepY = 0, 0
         self.back:SetShown(style.showBack)
-        self.name:SetFont(font, style.textSize, "OUTLINE")
-        self.time:SetFont(font, style.timerSize, "OUTLINE")
+        self.name:SetFont(font, style.textSize, Media.Flags("OUTLINE", style.slug))
+        self.time:SetFont(font, style.timerSize, Media.Flags("OUTLINE", style.slug))
         self.name:SetTextColor(ink.r, ink.g, ink.b)
         self.time:SetTextColor(ink.r, ink.g, ink.b)
         self.time:SetShown(style.showTimer)
@@ -285,18 +351,19 @@ function build.Circle(parent)
     function f:Start(item)
         self.swipe:SetCooldown(item.expires - item.duration, item.duration)
         self.name:SetText(item.text)
+        if item.ink then self.name:SetTextColor(item.ink.r, item.ink.g, item.ink.b) end
     end
     function f:Paint(item, left, style)
         local c = item.colour or style.colour
         self.swipe:SetSwipeColor(c.r, c.g, c.b)
-        self.time:SetText(Remaining(left))
+        self.time:SetText(Remaining(left, item.hideTimer))
     end
     return f
 end
 
 local function StyleNotice()
     local style = RT.Settings().notice
-    notice:SetFont(Media.Font(style.font), style.size, "OUTLINE")
+    notice:SetFont(Media.Font(style.font), style.size, Media.Flags("OUTLINE", style.slug))
     notice:SetTextColor(style.colour.r, style.colour.g, style.colour.b)
     StyleBacking(noticeBack, style)
     ShowBacking(noticeBack, notice:IsShown())
@@ -351,18 +418,18 @@ local function OnUpdate()
         for i = #list, 1, -1 do
             local item = list[i]
             local left = item.expires - now
-            if left <= 0 then
+            if left <= -item.sticky then
                 Release(kind, i)
             else
                 if item.speakAt and left <= item.speakAt then
                     item.speakAt = nil
-                    Speak(item.speech)
+                    if item.sound then PlaySoundFile(item.sound, SOUND_CHANNEL) else Speak(item.speech) end
                 end
-                if item.countdown and left <= item.countdown then
+                if item.countdown and left > 0 and left <= item.countdown then
                     local n = ceil(left)
                     if n ~= item.counted then
                         item.counted = n
-                        Speak(tostring(n))
+                        Display.Count(n)
                     end
                 end
                 item.frame:Paint(item, left, style)
@@ -426,10 +493,10 @@ local function Build()
         edit:SetSize(EDIT_WIDTH, ANCHOR_HEIGHT)
         local back = edit:CreateTexture(nil, "BACKGROUND")
         back:SetAllPoints()
-        back:SetColorTexture(STUDIO[1], STUDIO[2], STUDIO[3])
+        back:SetColorTexture(AIR[1], AIR[2], AIR[3])
         local word = Label(edit, HANDLE_FONT, "")
         word:SetPoint("CENTER")
-        word:SetTextColor(AIR[1], AIR[2], AIR[3])
+        word:SetTextColor(AIR_INK[1], AIR_INK[2], AIR_INK[3])
         word:SetText(TEXT_EDIT)
         edit:SetScript("OnClick", function() RT.Fire("AnchorEdit", kind, anchor) end)
         handle:Hide()
@@ -448,34 +515,103 @@ function Display.Anchor(kind)
     return anchors[kind]
 end
 
-function Display.Show(reminder, duration, quiet)
-    Build()
+local function GlowEdges(frame)
+    local glow = CreateFrame("Frame", nil, UIParent)
+    glow:SetAllPoints(frame)
+    glow:SetFrameStrata(frame:GetFrameStrata())
+    glow:SetFrameLevel(frame:GetFrameLevel() + GLOW_LEVEL)
+    glow.edges = {}
+    for e = 1, 4 do glow.edges[e] = glow:CreateTexture(nil, "OVERLAY") end
+    local top, bottom, left, right = unpack(glow.edges)
+    top:SetPoint("TOPLEFT")
+    top:SetPoint("TOPRIGHT")
+    top:SetHeight(GLOW_SIZE)
+    bottom:SetPoint("BOTTOMLEFT")
+    bottom:SetPoint("BOTTOMRIGHT")
+    bottom:SetHeight(GLOW_SIZE)
+    left:SetPoint("TOPLEFT")
+    left:SetPoint("BOTTOMLEFT")
+    left:SetWidth(GLOW_SIZE)
+    right:SetPoint("TOPRIGHT")
+    right:SetPoint("BOTTOMRIGHT")
+    right:SetWidth(GLOW_SIZE)
+    glows[frame] = glow
+    return glow
+end
+
+local function RaidFrames()
+    local frames = {}
+    for i = 1, 40 do frames[#frames + 1] = _G["CompactRaidFrame" .. i] end
+    for group = 1, 8 do
+        for member = 1, 5 do frames[#frames + 1] = _G["CompactRaidGroup" .. group .. "Member" .. member] end
+    end
+    return frames
+end
+
+local function GlowUnits(names)
+    local wanted, units = {}, {}
+    for _, name in ipairs(names) do wanted[name:lower()] = true end
+    for _, m in ipairs(RT.Roster()) do
+        local nick = RT.Nicknames.Of(m.name)
+        if wanted[m.name] or wanted[m.first] or (nick and wanted[nick:lower()]) then units["raid" .. m.index] = true end
+    end
+    return units
+end
+
+function Display.Glow(names, colour, seconds)
+    local units = GlowUnits(names)
+    if not next(units) then return end
+    local c = colour or GLOW_COLOUR
+    for _, frame in ipairs(RaidFrames()) do
+        if not frame:IsForbidden() and frame:IsVisible() and units[frame.unit] then
+            local glow = glows[frame] or GlowEdges(frame)
+            for e = 1, 4 do glow.edges[e]:SetColorTexture(c.r, c.g, c.b) end
+            glow:Show()
+            if glow.timer then glow.timer:Cancel() end
+            glow.timer = C_Timer.NewTimer(seconds, function() glow:Hide() end)
+        end
+    end
+end
+
+local function Item(reminder, duration, quiet)
     local S = RT.Settings()
     local hasSpell = reminder.spellID ~= nil
-    local kind = reminder.display or (hasSpell and S.spellDisplay) or "Text"
-
     local spellName = hasSpell and C_Spell.GetSpellName(reminder.spellID)
     local shown = reminder.text or (S.showSpellName and spellName) or ""
     local item = {
+        kind = reminder.display or (hasSpell and S.spellDisplay) or "Text",
         text = Marked(shown),
         icon = hasSpell and C_Spell.GetSpellTexture(reminder.spellID) or nil,
         duration = duration,
         expires = GetTime() + duration,
+        sticky = reminder.sticky or 0,
+        hideTimer = reminder.hideTimer,
+        hideSwipe = reminder.hideSwipe,
+        ticks = reminder.ticks,
         colour = reminder.colour,
+        ink = reminder.ink,
     }
 
     if not quiet then
         local tts = reminder.tts
         if tts == nil then tts = hasSpell and S.spellTTS or (not hasSpell and S.textTTS) end
-        if tts then
+        item.sound = SoundID(reminder.sound)
+        if tts or item.sound then
             item.speech = type(tts) == "string" and tts or Plain(reminder.text or spellName or "")
             item.speakAt = math.min(reminder.ttsTimer or (hasSpell and S.spellTTSTimer or S.textTTSTimer), duration)
         end
         local countdown = reminder.countdown
         if not countdown or countdown == 0 then countdown = hasSpell and S.spellCountdown or S.textCountdown end
         if countdown > 0 then item.countdown = countdown end
+        if reminder.glowUnits then Display.Glow(reminder.glowUnits, reminder.glowColour, duration + item.sticky) end
     end
+    return item
+end
 
+function Display.Show(reminder, duration, quiet)
+    Build()
+    local item = Item(reminder, duration, quiet)
+    local kind = item.kind
     if kind == "Circle" and active.Circle[1] then Release(kind, 1) end
     local style = StyleOf(kind)
     local frame = table.remove(pools[kind]) or build[kind](anchors[kind])
@@ -521,6 +657,44 @@ function Display.Restyle()
         for i = 1, #active[kind] do active[kind][i].frame:Style(style) end
         Place(kind)
     end
+end
+
+-- The editor's preview shows a reminder's colours, font and text at one fixed size, whatever size the display is set to.
+local SAMPLE_SIZES = {
+    Text = { size = 24 },
+    Bar = { width = 300, height = 24, size = 13 },
+    Icon = { width = 44, height = 44, size = 12, timerSize = 16 },
+    Circle = { size = 56, textSize = 12, timerSize = 16 },
+}
+for kind, sizes in pairs(SAMPLE_SIZES) do
+    setmetatable(sizes, { __index = function(_, key) return StyleOf(kind)[key] end })
+end
+
+function Display.Sample(holder, reminder, duration)
+    holder.frames = holder.frames or {}
+    local function Restart()
+        local item = Item(reminder, duration, true)
+        local kind = item.kind
+        for k, frame in pairs(holder.frames) do frame:SetShown(k == kind) end
+        local style = SAMPLE_SIZES[kind]
+        local frame = holder.frames[kind] or build[kind](holder)
+        holder.frames[kind] = frame
+        item.frame = frame
+        frame:Style(style)
+        if frame.Start then frame:Start(item) end
+        frame:ClearAllPoints()
+        local below = (kind == "Icon" or kind == "Circle") and (frame.name:GetStringHeight() + NAME_GAP) / 2 or 0
+        frame:SetPoint("CENTER", 0, below)
+        frame:Show()
+        holder.sample = item
+    end
+    Restart()
+    holder:SetScript("OnUpdate", function()
+        local item = holder.sample
+        local left = item.expires - GetTime()
+        if left <= -item.sticky then return Restart() end
+        item.frame:Paint(item, math.max(left, 0), SAMPLE_SIZES[item.kind])
+    end)
 end
 
 local function Preview()

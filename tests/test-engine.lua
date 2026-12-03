@@ -7,6 +7,7 @@ end
 
 local handler, timers, shown, instanceType = nil, {}, {}, "raid"
 local fired
+local bars, barsCancelled = {}, false
 local env = setmetatable({
     CreateFrame = function()
         return { SetScript = function(_, _, fn) handler = fn end, RegisterEvent = function() end }
@@ -26,6 +27,11 @@ local env = setmetatable({
     GetRaidRosterInfo = function(i) return i == 1 and "Ironhide" or "Sablewood", 0, i end,
     GetInstanceInfo = function() return "Frozen Vault", instanceType end,
     wipe = function(t) for k in pairs(t) do t[k] = nil end end,
+    C_EncounterTimeline = {
+        AddScriptEvent = function(info) bars[#bars + 1] = info end,
+        CancelAllScriptEvents = function() barsCancelled = true end,
+    },
+    C_Spell = { GetSpellTexture = function(id) return id == 18435 and 135801 or nil end },
 }, { __index = _G })
 
 local settings = { usePersonal = true, useShared = true, spellDuration = 10, textDuration = 10 }
@@ -44,6 +50,7 @@ local personal = "EncounterID:9001;Name:mine\ntime:50;tag:everyone;text:Spread;\
 
 local loadedPersonal
 local RT = {
+    BossTimes = {},
     Display = {
         Show = function(reminder, duration) shown[#shown + 1] = { reminder = reminder, duration = duration } end,
         Clear = function() shown.cleared = true end,
@@ -112,6 +119,14 @@ handler(nil, "START_PLAYER_COUNTDOWN", "guid", 10)
 count = select(2, Pending())
 eq(count, 0, "pre-pot is due inside its lead, so it shows now")
 eq(shown[#shown].duration, 5, "counting down to 5 seconds before the pull")
+local before = #shown
+RT.Engine.pullBoss = 9002
+handler(nil, "START_PLAYER_COUNTDOWN", "guid", 10)
+eq(#shown, before, "with another boss picked on the Timeline, this boss's pre-pull reminder stays quiet")
+handler(nil, "ENCOUNTER_END", 9002, "b", 15, 20, 0)
+eq(RT.Engine.pullBoss, 9002, "a wipe keeps the boss picked on the Timeline")
+handler(nil, "ENCOUNTER_END", 9002, "b", 15, 20, 1)
+eq(RT.Engine.pullBoss, nil, "killing it clears the pick, so the next boss gets its pre-pull reminders")
 
 handler(nil, "ENCOUNTER_START", 9002)
 eq(loadedPersonal, 7, "the personal note set to this boss and spec loads at the pull")
@@ -129,6 +144,13 @@ handler(nil, "ENCOUNTER_START", 9001)
 byDelay = Pending()
 eq(byDelay[102], true, "phase 2 reminders run from the phase's start time in the timings")
 handler(nil, "ENCOUNTER_END", 9001)
+local withPhase = shared
+shared = shared:gsub("phase:2;at:100;", "cast:c1;ph:1;time:5;dur:2;")
+personal = personal .. "\nphase:2;at:80;"
+handler(nil, "ENCOUNTER_START", 9001)
+eq(Pending()[82], true, "a shared note with casts but no phases falls through to the personal phase times")
+handler(nil, "ENCOUNTER_END", 9001)
+shared = withPhase
 
 instanceType = "party"
 handler(nil, "ENCOUNTER_START", 9001)
@@ -151,5 +173,32 @@ eq(RT.Engine.IsTesting(), true, "so the next press starts a new test")
 RT.Engine.Test()
 eq(RT.Engine.IsTesting(), false, "and pressing again stops it")
 eq(fired, "TestEnded", "stopping also says so")
+
+local demo = { encounter = 9001, abilities = { 1, 2 } }
+eq(RT.Engine.TestPull(demo), true, "a test pull starts")
+eq(fired, "TestPullStarted", "and says so")
+eq(RT.Engine.IsTestPull() and RT.Engine.IsTesting(), true, "it counts as a test")
+eq(#bars, 2, "with no casts on the Timeline, each ability's first made-up cast inside 30 seconds is on the boss timeline at once")
+eq(bars[1].duration .. "/" .. bars[2].duration, "8/14", "counting down to when it lands")
+eq(bars[2].iconFileID, 134400, "a spell with no icon gets the question mark")
+local later
+for i = 1, #timers do
+    if not timers[i].cancelled and timers[i].delay == 23 then later = timers[i] end
+end
+later.fn()
+eq(bars[3].spellID .. "/" .. bars[3].duration, "1/30", "later casts join the timeline 30 seconds before they land")
+RT.Engine.Stop()
+eq(barsCancelled and not RT.Engine.IsTestPull(), true, "stopping clears the boss timeline")
+
+bars = {}
+shared = shared:gsub("phase:2;at:100;", "phase:2;at:100;\nrow:c1;name:Adds;\ncast:c1;ph:1;time:5;dur:2;\ncast:18435;ph:2;time:5;dur:2;\ncast:18435;ph:1;time:0;dur:2;")
+RT.Engine.TestPull(demo)
+eq(#bars, 0, "with casts on the Timeline only those are used; custom rows and casts at the pull have nothing to count down")
+for i = 1, #timers do
+    if not timers[i].cancelled and timers[i].delay == 75 then later = timers[i] end
+end
+later.fn()
+eq(bars[1].spellID .. "/" .. bars[1].iconFileID, "18435/135801", "a phase 2 cast shows from the phase's start time")
+RT.Engine.Stop()
 
 print(("test-engine: %d checks passed"):format(checks))

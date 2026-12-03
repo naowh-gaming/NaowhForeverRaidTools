@@ -139,6 +139,13 @@ function UI.BuildGroup(parent, group, Store, controls)
             local key = row[2]
             local control, width = make[row[1]](panel, row, function(value)
                 Store()[key] = value
+                if row.on then
+                    local on = value ~= RT.Media.NONE
+                    Store()[row.on] = on
+                    for _, other in ipairs(controls) do
+                        if other.key == row.on then other.control:SetValue(on) end
+                    end
+                end
                 RT.Fire("SettingsChanged")
             end)
             control:SetPoint("RIGHT", panel, "TOPRIGHT", -GROUP_PAD, -(y + ROW_HEIGHT / 2))

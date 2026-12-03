@@ -13,7 +13,7 @@ local SIDEBAR_W, TOP_H, HEAD_H, TAB_H = 240, 64, 128, 32
 local BODY_W, BODY_H = UI.PAGE_WIDTH, UI.PAGE_HEIGHT
 local CLAMP_SIDE = 450
 local SCREEN_MARGIN = 32
-local BRAND = { logo = 30, x = 16, gap = 10, nameSize = 16, subSize = 11 }
+local BRAND = { logo = 40, x = 12, gap = 10, nameSize = 16, subSize = 11 }
 local NAV = { top = 8, step = 30, row = 28, inset = 8, gutter = 12, iconX = 14, icon = 20, labelX = 42, size = 14,
     fill = 0.16, marker = 3, bandSize = 11, bandX = 20, bandH = 28, crop = 0.08 }
 local HEAD = { x = 26, crumbY = 18, crumbSize = 12, titleY = 40, titleSize = 24, subY = 86, subSize = 12, subRoom = 900 }
@@ -24,11 +24,15 @@ local FOOT_H = 28
 local BAND_ALPHA, HEAD_RULE = 0.22, 2
 local GLOW_ALPHA, GLOW_SIZE = 0.45, 3
 local FADE_SECONDS = 0.2
+local VIGNETTE, VIGNETTE_ALPHA = 140, 0.4
+local WINDOW_ART = "ui-journeys-bg"
+local BAND_ART = { file = 8419564, width = 813, height = 510, leftTexCoord = 973 / 2048, rightTexCoord = 1786 / 2048,
+    topTexCoord = 1 / 512, bottomTexCoord = 511 / 512 }
 local ICONS = "Interface\\Icons\\"
 
-local TEXT_BRAND, TEXT_SUB = "Forever Raid Tools", "v%s"
-local TEXT_CRUMB = "Raid Tools  >  %s"
-local TEXT_TEST, TEXT_MOVE, TEXT_LOCK, TEXT_CLOSE = "Test", "Move displays", "Lock displays", "X"
+local TEXT_BRAND, TEXT_SUB = "NF Raid Tools", "v%s"
+local TEXT_CRUMB = "NF Raid Tools  >  %s"
+local TEXT_TEST, TEXT_MOVE, TEXT_LOCK, TEXT_CLOSE = "Test", "Size and Move", "Lock displays", "X"
 local TEXT_COMMAND = "/frt"
 
 local RAID_COLOUR = "ff5a5f"
@@ -42,14 +46,14 @@ for i, raid in ipairs(RT.RaidData) do
         icon = RAID_ICONS[raid.key] or RAID_ICON, pages = { "raids." .. raid.key } }
 end
 for _, section in ipairs({
-    { id = "alerts", label = "All reminders", colour = RAID_COLOUR, icon = "INV_Misc_Book_09", pages = { "alerts" } },
+    { id = "alerts", label = "All reminders", colour = RAID_COLOUR, icon = "INV_Misc_Book_09",
+        pages = { "alerts", "alerts.defaults", "alerts.speech" } },
     { id = "home", label = "Tonight", band = "PLAN", colour = "0091ed", icon = "INV_Misc_PocketWatch_01", pages = { "home", "raidlist" } },
-    { id = "notes", label = "Notes", colour = "2fe6b0", icon = "INV_Misc_Note_01", pages = { "notes.shared", "notes.personal" } },
-    { id = "bosses", label = "Bosses", colour = "ffb341", icon = "Spell_Holy_BorrowedTime", pages = { "timeline" } },
-    { id = "displays", label = "Displays", band = "ON SCREEN", colour = "a77bff", icon = "INV_Misc_Spyglass_02",
-        pages = { "displays.defaults", "displays.speech", "displays.text", "displays.bars", "displays.icons",
-            "displays.circles", "displays.bossbars", "displays.emphasized" } },
-    { id = "auras", label = "Auras", colour = "ffd447", icon = "Spell_Holy_WordFortitude", pages = { "aurasounds", "auratracking", "auraglows" } },
+    { id = "notes", label = "Notes", colour = "2fe6b0", icon = "INV_Misc_Note_01", pages = { "notes.shared", "notes.personal", "timeline" } },
+    { id = "bossbars", label = "Boss Bars", band = "ON SCREEN", colour = "ffb341", icon = "Spell_Holy_BorrowedTime",
+        pages = { "bossbars.general", "bossbars.text", "bossbars.icon", "bossbars.bars", "bossbars.emphasized",
+            "bossbars.abilities", "bossbars.game" } },
+    { id = "auras", label = "Auras", colour = "ffd447", icon = "Spell_Holy_WordFortitude", pages = { "aurasounds", "auratracking", "auraglows", "buffs" } },
     { id = "interrupts", label = "Interrupts", colour = "ff8c42", icon = "Ability_Kick", pages = { "interrupts" } },
     { id = "leader", label = "Raid Leader", band = "LEADER", colour = "4db5f5", icon = "Ability_Warrior_RallyingCry",
         pages = { "raidtools", "ready", "assignments", "versions" } },
@@ -277,7 +281,6 @@ local function BuildSidebar()
     side:SetPoint("TOPLEFT")
     side:SetPoint("BOTTOMLEFT")
     side:SetWidth(SIDEBAR_W)
-    Solid(side, "BACKGROUND", T.panel, 1):SetAllPoints()
     Rule(side, "TOPRIGHT", side, "TOPRIGHT"):SetPoint("BOTTOMRIGHT")
 
     local brand = CreateFrame("Frame", nil, side)
@@ -287,8 +290,7 @@ local function BuildSidebar()
     Dragger(brand)
     Rule(brand, "BOTTOMLEFT", brand, "BOTTOMLEFT", true):SetPoint("BOTTOMRIGHT")
     local logo = brand:CreateTexture(nil, "ARTWORK")
-    logo:SetTexture(ICONS .. "Spell_Holy_FistOfJustice")
-    logo:SetTexCoord(NAV.crop, 1 - NAV.crop, NAV.crop, 1 - NAV.crop)
+    logo:SetTexture(RT.MEDIA.logo, nil, nil, "TRILINEAR")
     logo:SetSize(BRAND.logo, BRAND.logo)
     logo:SetPoint("LEFT", BRAND.x, 0)
     local name = Font(brand, BRAND.nameSize)
@@ -335,7 +337,7 @@ local function BuildTop()
     top:SetHeight(TOP_H)
     Dragger(top)
     Rule(top, "BOTTOMLEFT", top, "BOTTOMLEFT", true):SetPoint("BOTTOMRIGHT")
-    local close = RT.Button(top, TEXT_CLOSE, TOP.close, TOP.close, function() frame:Hide() end)
+    local close = RT.Button(top, TEXT_CLOSE, TOP.close, TOP.close, function() frame:Hide() end, true)
     close:SetPoint("RIGHT", -TOP.gap, 0)
     moveButton = RT.Button(top, TEXT_MOVE, TOP.buttonW, TOP.buttonH, function()
         if Display.IsUnlocked() then Display.Lock() else Display.Unlock() end
@@ -345,7 +347,7 @@ local function BuildTop()
     local test = RT.Button(top, TEXT_TEST, TOP.buttonW, TOP.buttonH, function()
         if current.Save then current.Save() end
         Engine.Test()
-    end)
+    end, true)
     test:SetPoint("RIGHT", moveButton, "LEFT", -TOP.gap, 0)
 
     header = CreateFrame("Frame", nil, frame)
@@ -395,6 +397,17 @@ local function BuildTop()
     body:SetSize(BODY_W, BODY_H)
 end
 
+-- Fills w by h with the art's middle (or its top), cropping rather than stretching it.
+local function Cover(texture, info, w, h, fromTop)
+    local scale = math.max(w / info.width, h / info.height)
+    local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+    local du, dv = (r - l) * w / scale / info.width, (b - t) * h / scale / info.height
+    local u = l + ((r - l) - du) / 2
+    local v = fromTop and t or t + ((b - t) - dv) / 2
+    texture:SetTexture(info.file)
+    texture:SetTexCoord(u, u + du, v, v + dv)
+end
+
 local function Build()
     frame = CreateFrame("Frame", "ForeverRaidToolsWindow", UIParent)
     frame:SetSize(SIDEBAR_W + BODY_W, TOP_H + HEAD_H + TAB_H + BODY_H)
@@ -404,8 +417,32 @@ local function Build()
     frame:SetClampedToScreen(true)
     frame:SetClampRectInsets(CLAMP_SIDE, -CLAMP_SIDE, 0, HEAD_H + TAB_H + BODY_H)
     frame:EnableMouse(true)
-    Solid(frame, "BACKGROUND", T.bg, 1):SetAllPoints()
-    RT.Border(frame, { r = 0, g = 0, b = 0 })
+    local base = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    base:SetAllPoints()
+    base:SetColorTexture(T.bg.r, T.bg.g, T.bg.b, 1)
+    UI.Grain(frame, -7)
+    local info = C_Texture.GetAtlasInfo(WINDOW_ART)
+    if info then
+        local art = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+        art:SetAllPoints()
+        Cover(art, info, frame:GetWidth(), frame:GetHeight())
+    end
+    local band = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
+    band:SetPoint("TOPLEFT")
+    band:SetPoint("TOPRIGHT")
+    band:SetHeight(TOP_H)
+    Cover(band, BAND_ART, frame:GetWidth(), TOP_H, true)
+    Display.FrameBorder(frame)
+    local clear, dark = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, VIGNETTE_ALPHA)
+    for _, edge in ipairs({ { "TOPRIGHT", "BOTTOMRIGHT", "HORIZONTAL", clear, dark },
+        { "BOTTOMLEFT", "BOTTOMRIGHT", "VERTICAL", dark, clear } }) do
+        local shade = frame:CreateTexture(nil, "BACKGROUND", nil, 4)
+        shade:SetPoint(edge[1])
+        shade:SetPoint(edge[2])
+        if edge[3] == "HORIZONTAL" then shade:SetWidth(VIGNETTE) else shade:SetHeight(VIGNETTE) end
+        shade:SetColorTexture(1, 1, 1, 1)
+        shade:SetGradient(edge[3], edge[4], edge[5])
+    end
     BuildSidebar()
     BuildTop()
 

@@ -266,6 +266,15 @@ function Notes.Parse(text)
     return note
 end
 
+-- The boss's built-in times (Core/BossTimes.lua) as note casts, or nil when it has none.
+function Notes.BuiltIn(encounterID)
+    local times = RT.BossTimes[encounterID]
+    if not times then return nil end
+    local casts = {}
+    for i, t in ipairs(times) do casts[i] = { row = tostring(t[1]), phase = t[2], time = t[3], dur = 0 } end
+    return casts
+end
+
 function Notes.PhaseStarts(timings)
     local starts = { [1] = 0 }
     if timings then

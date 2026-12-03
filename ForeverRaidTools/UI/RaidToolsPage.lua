@@ -23,7 +23,7 @@ local GROUPS = {
         { "rank", "officerRank", "Officers are this rank and above" },
         { "button", "Promote now", function() RaidTools.Promote(true) end, "Promote" },
     } },
-    { title = "BREAK TIMER", note = "Start one with /frt break 5. Move the bar with Move displays.", rows = {
+    { title = "BREAK TIMER", note = "Start one with /frt break 5. Move the bar with Size and Move.", rows = {
         { "toggle", "breakShow", "Show the break bar" },
         { "toggle", "breakSound", "Speak the start, last minute and end" },
         { "toggle", "breakPrint", "Print the time left in chat" },
@@ -33,6 +33,19 @@ local GROUPS = {
         { "texture", "breakTexture", "Bar texture" },
         { "font", "breakFont", "Font" },
         { "toggle", "breakBorder", "Black border" },
+    } },
+    { title = "PULL TIMER", note = "Start one with /frt pull, or Pull on the Tonight screen. Everyone gets the countdown, the spoken count and the reminders set before the pull.", rows = {
+        { "slider", "pullSeconds", "Pull timer length (seconds)", 3, 30, 1 },
+        { "slider", "pullCount", "Count the last seconds aloud (0 = off)", 0, 10, 1 },
+        { "button", "Start a pull timer", function() RaidTools.Pull() end, "Pull" },
+    } },
+    { title = "MARKER BARS", note = "Click to mark your target or place a world marker; right-click clears it. Move them with Size and Move.", rows = {
+        { "toggle", "targetMarkers", "Target marker bar" },
+        { "toggle", "worldMarkers", "World marker bar" },
+    } },
+    { title = "BOSS BLOCK", note = "Only during raid boss fights; our displays already show what matters.", rows = {
+        { "toggle", "blockEmotes", "Hide boss emotes in the middle of the screen" },
+        { "toggle", "blockTalkingHead", "Hide the talking head" },
     } },
     { title = "OTHER", rows = {
         { "toggle", "autoRepair", "Repair my gear at merchants" },
