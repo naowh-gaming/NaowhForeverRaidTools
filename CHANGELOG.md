@@ -34,3 +34,5 @@
 - Buffs: in raids, a row of the food, flask, elixirs, scrolls, weapon stones, raid buffs and class buffs you
   are missing. Click to use or cast, hover to pick another item. Off while EllesmereUI or Naowh Forever buff
   reminders are loaded. Auras > Buffs.
+- Raid boss pulls are recorded for the built-in boss times, on by default. Turn it off under Profiles >
+  General > Record raid boss pulls, or with /frt record.

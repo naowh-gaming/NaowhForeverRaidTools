@@ -18,11 +18,13 @@ local TEXT_COMMANDS = "CHAT COMMANDS"
 local GROUP = { title = "ADDON", rows = {
     { "toggle", "minimap", "Show the minimap button" },
     { "dropdown", "scale", "Window size", RT.WINDOW_SCALES },
+    { "recording" },
     { "button", "Size and Move", function()
         if Display.IsUnlocked() then Display.Lock() else Display.Unlock() end
     end, "Move" },
 } }
 
+local TEXT_RECORDING = "Record raid boss pulls for the built-in boss times"
 
 local page
 
@@ -54,6 +56,13 @@ end
 local function Build(parent)
     page = parent
     BuildCommands()
+end
+
+-- Saved for the whole account, not per profile.
+function UI.SettingRows.recording()
+    return { key = "recording", label = TEXT_RECORDING, toggle = true,
+        get = function() return RT.DB().recording end,
+        set = function(on) RT.DB().recording = on end }
 end
 
 UI.DeclareGroups(KEY, RT.SettingsStore("general"), { GROUP })

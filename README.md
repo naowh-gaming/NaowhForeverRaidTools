@@ -148,7 +148,7 @@ The file is written by `python Tools/boss-times/boss_times.py`, from two sources
 - `--bigwigs DIR`: a BigWigs boss-module checkout. Its timers are read as text, never run, and
   repeated up to `--cap` seconds into a phase. Onyxia comes from BigWigs_Classic this way.
 - `--recordings FILE`: a raider's `WTF/Account/<account>/SavedVariables/ForeverRaidTools.lua`.
-  The addon records every raid boss pull while `/frt record` is on (the default): boss casts,
+  The addon records every raid boss pull while recording is on (the default; turn it off with `/frt record` or Profiles > General): boss casts,
   yells and emotes, boss health and the game's timeline events, with anything the game hides
   written as `?`. Kills win over wipes; a boss with recordings ignores BigWigs.
 
