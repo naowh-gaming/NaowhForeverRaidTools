@@ -177,7 +177,10 @@ local function Apply()
         return
     end
     events:UnregisterEvent("PLAYER_REGEN_ENABLED")
-    if not bar then Build() end
+    if not bar then
+        Build()
+        for _, b in ipairs(symbols) do b:SetScript("PostClick", Paint) end
+    end
     Layout()
 end
 

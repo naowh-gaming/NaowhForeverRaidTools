@@ -553,7 +553,7 @@ local function GlowUnits(names)
     for _, name in ipairs(names) do wanted[name:lower()] = true end
     for _, m in ipairs(RT.Roster()) do
         local nick = RT.Nicknames.Of(m.name)
-        if wanted[m.name] or wanted[m.first] or (nick and wanted[nick:lower()]) then units["raid" .. m.index] = true end
+        if wanted[m.name:lower()] or wanted[m.first:lower()] or (nick and wanted[nick:lower()]) then units["raid" .. m.index] = true end
     end
     return units
 end
