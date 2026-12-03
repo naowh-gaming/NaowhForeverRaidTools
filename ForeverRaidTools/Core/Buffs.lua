@@ -166,7 +166,12 @@ local function ScanBags()
                 local _, spell = C_Item.GetItemSpell(id)
                 category = spell and D.FOOD_SPELLS[spell] and "food"
             end
-            local need = category and select(REQUIRED_LEVEL, C_Item.GetItemInfo(id)) or 0
+            local need = category and select(REQUIRED_LEVEL, C_Item.GetItemInfo(id))
+            if category and not need and not requested[id] then
+                requested[id] = true
+                C_Item.RequestLoadItemDataByID(id)
+            end
+            need = need or 0
             if category and need <= level then
                 local items = carried[category]
                 if not items then items = {}; carried[category] = items end

@@ -24,6 +24,8 @@ local SAMPLES = {
 
 local events = CreateFrame("Frame")
 local shown, pool, samples, seen = {}, {}, {}, {}
+-- Per timeline event, so a restyle that rebuilds the bars does not replay their cues.
+local counted, sounded = {}, {}
 local lists = { BossBar = {}, BossEmph = {} }
 local sinceTick = 0
 local inRaid, testPull, testing = false, false, false
@@ -146,7 +148,7 @@ local function Release(id)
     shown[id] = nil
     f:Hide()
     f.bar:SetMinMaxValues(0, 0)
-    f.ability, f.colour, f.counted, f.sounded, f.place = nil, nil, nil, nil, nil
+    f.ability, f.colour, f.place = nil, nil, nil
     for i = 1, 4 do f.marks[i]:SetAlpha(0) end
     pool[#pool + 1] = f
 end
@@ -159,18 +161,18 @@ local function Indicators(f, id)
     C_EncounterTimeline.SetEventIconTextures(id, other, { f.marks[3], f.marks[4] })
 end
 
-local function Cue(f, left, emphAt)
+local function Cue(f, id, left, emphAt)
     local ability = f.ability
     if not ability then return end
     if ability.countdown and left > 0 and left <= ability.countdown then
         local n = math.ceil(left)
-        if n ~= f.counted then
-            f.counted = n
+        if n ~= counted[id] then
+            counted[id] = n
             Display.Count(n)
         end
     end
-    if ability.sound and not f.sounded and left <= emphAt then
-        f.sounded = true
+    if ability.sound and not sounded[id] and left <= emphAt then
+        sounded[id] = true
         Display.PlaySound(ability.sound)
     end
 end
@@ -212,13 +214,19 @@ function BossBars.Update()
             f.place = place
             f.time:SetText(TimeText(left))
             f:SetAlpha(C_EncounterTimeline.GetEventState(id) == Enum.EncounterTimelineEventState.Paused and PAUSED_ALPHA or 1)
-            Cue(f, left, emph.at)
+            Cue(f, id, left, emph.at)
             seen[id] = true
             lists[place][#lists[place] + 1] = f
         end
     end
     for id in pairs(shown) do
         if not seen[id] then Release(id) end
+    end
+    for id in pairs(counted) do
+        if not seen[id] then counted[id] = nil end
+    end
+    for id in pairs(sounded) do
+        if not seen[id] then sounded[id] = nil end
     end
     Place("BossBar")
     Place("BossEmph")
@@ -271,6 +279,8 @@ end
 local function Stop()
     events:SetScript("OnUpdate", nil)
     for id in pairs(shown) do Release(id) end
+    wipe(counted)
+    wipe(sounded)
 end
 
 local function UpdateBlizzard()

@@ -392,7 +392,10 @@ local function OnEvent(_, event, unit, arg2, arg3, arg4)
     end
     if event == "PLAYER_REGEN_ENABLED" and held then return Apply() end
     if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_ENTERING_WORLD" then R.ForgetBags() end
-    if event == "ITEM_DATA_LOAD_RESULT" and not R.Requested(unit) then return end
+    if event == "ITEM_DATA_LOAD_RESULT" then
+        if not R.Requested(unit) then return end
+        R.ForgetBags()
+    end
     if event == "UNIT_INVENTORY_CHANGED" or event == "WEAPON_ENCHANT_CHANGED" then FadeWeapons() end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         if Secret(spellID) then return end

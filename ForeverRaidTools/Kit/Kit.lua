@@ -116,7 +116,6 @@ function ns.Border(frame, color, alpha)
     return border
 end
 
--- A plain button is grey; the rest are the accent blue.
 function ns.Button(parent, text, w, h, onClick, plain)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(w, h)

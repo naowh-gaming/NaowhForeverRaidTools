@@ -49,6 +49,7 @@ end
 local function Start(encounterID, name)
     local _, kind = IsInInstance()
     if kind ~= "raid" or not RT.DB().recording then return end
+    if ticker then ticker:Cancel() end
     pull = { enc = encounterID, name = name, date = time(), started = GetTime(), lines = {} }
     seen, lastHealth = {}, nil
     ticker = C_Timer.NewTicker(HEALTH_EVERY, Health)

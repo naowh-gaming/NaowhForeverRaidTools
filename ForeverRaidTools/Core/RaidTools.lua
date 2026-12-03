@@ -296,7 +296,7 @@ events:SetScript("OnEvent", function(_, event, a, b, _, _, e)
     elseif event == "ENCOUNTER_END" then
         if e == 1 and RT.InRaidInstance() then Display.Notice(TEXT_LOOT, LOOT_SECONDS) end
     elseif event == "START_PLAYER_COUNTDOWN" then
-        CountPull(b)
+        if RT.InRaidInstance() then CountPull(b) end
     elseif event == "CANCEL_PLAYER_COUNTDOWN" then
         StopPullCount()
     end

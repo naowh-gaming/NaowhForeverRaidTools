@@ -185,7 +185,7 @@ def recorded_boss(pulls, yells):
                         starts[phase] = at
             elif kind in ("cast", "channel") and parts[3].isdigit():
                 casts.setdefault((int(parts[3]), phase), []).append(round(at - starts[phase], 1))
-            elif kind == "timeline" and parts[3].isdigit() and parts[5]:
+            elif kind == "timeline" and parts[3].isdigit() and re.fullmatch(r"\d+(\.\d+)?", parts[5]):
                 fires = at + float(parts[5])
                 timeline.setdefault((int(parts[3]), phase), []).append(round(fires - starts[phase], 1))
         for key, times in timeline.items():
