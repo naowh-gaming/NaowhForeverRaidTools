@@ -39,6 +39,9 @@ local ROW_ICON = 22
 local PORTRAITS = { [1084] = 1379025 }
 -- The creature sits in the left of its portrait; this crop zooms in on it at the same 2:1 shape.
 local PORTRAIT_CROP = { 0, 0.7, 0.15, 0.85 }
+-- A boss's title box over its abilities shows this strip of its banner (10:1, the box's shape) where it has one.
+local BANNERS = { [1084] = { file = "Interface\\AddOns\\ForeverRaidTools\\Media\\onyxia_banner",
+    crop = { 0.12, 0.92, 0.40, 0.72 } } }
 local TEXT_INSET = 9
 local TEXT_BACK = "< Bosses"
 local TEXT_REMINDERS = "%d reminders"
@@ -700,7 +703,15 @@ end
 
 -- The banner's text starts after the portrait, like a Dungeon Journal boss button.
 local function ShowBanner(banner, b)
-    local portrait = PORTRAITS[b.encounter]
+    local art = banner.art and BANNERS[b.encounter]
+    if banner.art then
+        banner.art:SetShown(art ~= nil)
+        if art then
+            banner.art:SetTexture(art.file)
+            banner.art:SetTexCoord(unpack(art.crop))
+        end
+    end
+    local portrait = not art and PORTRAITS[b.encounter]
     banner.portrait:SetTexture(portrait)
     banner.portrait:SetShown(portrait ~= nil)
     banner.text:SetPoint("LEFT", portrait and banner.textX or TEXT_INSET, 0)
@@ -1036,6 +1047,8 @@ local function BuildRaidPane()
     back:SetPoint("TOPLEFT", PAD, -PAD)
     abilityView.back = back
     abilityBanner = Banner(abilityView, UI.BUTTON_HEIGHT)
+    abilityBanner.art = abilityBanner:CreateTexture(nil, "BACKGROUND")
+    abilityBanner.art:SetAllPoints()
     Display.FrameBorder(abilityBanner)
     abilityTitle = Label(abilityBanner, UI.BODY_SIZE, INK)
     abilityTitle:SetPoint("RIGHT", -GAP, 0)
