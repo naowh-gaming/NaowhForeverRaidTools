@@ -61,10 +61,10 @@ local RAIL = { w = 4, edge = 1, light = { r = 0x5e / 255, g = 0x4a / 255, b = 0x
     dark = { r = 0x28 / 255, g = 0x16 / 255, b = 0x05 / 255 } }
 local TOP_GLOW = { r = 0x3a / 255, g = 0x6e / 255, b = 0xa5 / 255, top = 0.45, bottom = 0.1 }
 
-local TEXT_BRAND, TEXT_SUB = "NF Raid Tools", "v%s"
+local TEXT_BRAND = "NF Raid Tools"
 local TEXT_CRUMB = "NF Raid Tools  >  %s"
 local TEXT_TEST, TEXT_MOVE, TEXT_LOCK, TEXT_CLOSE = "Test", "Size and Move", "Lock displays", "X"
-local TEXT_COMMAND = "/frt"
+local TEXT_FOOT = "v%s   /nfrt"
 
 local RAID_COLOUR = "ff5a5f"
 local RAID_ICONS = { OnyxiasLair = "INV_Misc_Head_Dragon_Black", HyjalSummit = "Spell_Nature_Tranquility",
@@ -471,11 +471,8 @@ local function BuildSidebar()
     logo:SetSize(BRAND.logo, BRAND.logo)
     logo:SetPoint("LEFT", BRAND.x, 0)
     local name = Font(brand, BRAND.nameSize)
-    name:SetPoint("BOTTOMLEFT", logo, "RIGHT", BRAND.gap, 1)
+    name:SetPoint("LEFT", logo, "RIGHT", BRAND.gap, 0)
     name:SetText(TEXT_BRAND)
-    local version = Font(brand, BRAND.subSize, nil, T.muted)
-    version:SetPoint("TOPLEFT", logo, "RIGHT", BRAND.gap, -1)
-    version:SetText(TEXT_SUB:format(RT.VERSION))
 
     local y = -(TOP_H + NAV.top)
     for _, section in ipairs(SECTIONS) do
@@ -493,7 +490,7 @@ local function BuildSidebar()
 
     local foot = Font(side, BRAND.subSize, nil, T.muted)
     foot:SetPoint("BOTTOMLEFT", BRAND.x, (FOOT_H - BRAND.subSize) / 2)
-    foot:SetText(TEXT_COMMAND)
+    foot:SetText(TEXT_FOOT:format(RT.VERSION))
     local footRule = Rule(side, "BOTTOMLEFT", side, "BOTTOMLEFT", true)
     footRule:SetPoint("BOTTOMLEFT", 0, FOOT_H)
     footRule:SetPoint("BOTTOMRIGHT", 0, FOOT_H)

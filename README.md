@@ -63,7 +63,7 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
 | `UI/ReminderDefaults.lua` | The Defaults and Speech tabs beside All reminders. |
 | `UI/BossAuras.lua` | The Auras view of a boss page: debuff sounds for that boss and the boss debuffs icon row. |
 | `UI/BossBarsPage.lua` | The Boss Bars section: bar look, emphasized bars, per-ability choices and the game's timeline settings. |
-| `Core/Commands.lua` | `/frt`. |
+| `Core/Commands.lua` | `/frt` and `/nfrt`. |
 
 ## What works in 0.1.0
 
@@ -137,7 +137,7 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   Each preset line counts every item of its kind, Forever's own copies included;
   + adds an item, right-click removes one. Opens on joining a
   raid group, at a set day and time, or only by command.
-- `/frt`, `/frt test`, `/frt move`, `/frt send`, `/frt clear`, `/pull`, `/break` (left to BigWigs or DBM when
+- `/frt` (or `/nfrt`), `/frt test`, `/frt move`, `/frt send`, `/frt clear`, `/pull`, `/break` (left to BigWigs or DBM when
   either is loaded).
 - Size and Move puts the window away and shows a bar at the top of the screen: pick which groups of displays to
   show (boss bars, raid leader and buffs to start with), then Save and exit.
