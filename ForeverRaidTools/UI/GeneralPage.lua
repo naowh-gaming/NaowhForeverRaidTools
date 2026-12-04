@@ -1,7 +1,7 @@
 -- GeneralPage.lua: the General tab: the minimap button and the window size as a settings card, and the list of chat commands.
 local _, RT = ...
 
-local UI, Display = RT.UI, RT.Display
+local UI = RT.UI
 local Paint, Label = UI.Paint, UI.Label
 local PANEL2, RULE, INK, MUTE, AIR = UI.PANEL2, UI.RULE, UI.INK, UI.MUTE, UI.AIR
 local PAD, GAP = UI.PAD, UI.GAP
@@ -19,9 +19,7 @@ local GROUP = { title = "ADDON", rows = {
     { "toggle", "minimap", "Show the minimap button" },
     { "dropdown", "scale", "Window size", RT.WINDOW_SCALES },
     { "recording" },
-    { "button", "Size and Move", function()
-        if Display.IsUnlocked() then Display.Lock() else Display.Unlock() end
-    end, "Move" },
+    { "button", "Size and Move", function() RT.Window.Move() end, "Move" },
 } }
 
 local TEXT_RECORDING = "Record raid boss pulls for the built-in boss times"

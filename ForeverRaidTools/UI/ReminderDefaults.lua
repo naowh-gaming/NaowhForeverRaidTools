@@ -42,7 +42,7 @@ local TABS = {
             { "slider", "ttsRate", "Speed", -10, 10, 1 },
             { "button", TEXT_SAMPLE, function() Display.Speak(SAMPLE_SPEECH) end, "Play" },
         } },
-        { title = "COUNTDOWN", note = "The spoken 3, 2, 1 before a reminder, an emphasized boss bar or a pull. Naowh needs NaowhUI_Media; without it, text-to-speech counts.", rows = {
+        { title = "COUNTDOWN", note = "The spoken 3, 2, 1 before a reminder, boss bar or pull. Naowh needs NaowhUI_Media.", rows = {
             { "dropdown", "countVoice", "Voice", { "Naowh", "Text-to-speech" } },
             { "button", TEXT_SAMPLE, function()
                 for n = SAMPLE_COUNT, 1, -1 do C_Timer.After(SAMPLE_COUNT - n, function() Display.Count(n) end) end

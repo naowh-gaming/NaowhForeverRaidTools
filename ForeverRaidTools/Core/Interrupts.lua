@@ -100,7 +100,7 @@ local function Update()
 end
 
 local function Hide()
-    if box and not Display.IsUnlocked() then box:Hide() end
+    if box and not Display.IsUnlocked("Interrupt") then box:Hide() end
 end
 
 local events = CreateFrame("Frame")
@@ -178,8 +178,8 @@ function Interrupts.Probe()
     end)
 end
 
-RT.Listen("Unlocked", function(unlocked)
-    if unlocked then
+RT.Listen("Unlocked", function()
+    if Display.IsUnlocked("Interrupt") then
         Paint(SAMPLE)
     elseif watching then
         Update()
@@ -189,7 +189,7 @@ RT.Listen("Unlocked", function(unlocked)
 end)
 RT.Listen("SettingsChanged", function()
     if box and box:IsShown() then
-        if Display.IsUnlocked() then Paint(SAMPLE) else Update() end
+        if Display.IsUnlocked("Interrupt") then Paint(SAMPLE) else Update() end
     end
 end)
 

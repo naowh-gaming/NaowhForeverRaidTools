@@ -3,7 +3,7 @@ local _, RT = ...
 
 local Alerts, Display, UI = RT.Alerts, RT.Display, RT.UI
 local Paint, Label, Button, Well = UI.Paint, UI.Label, UI.Button, UI.Well
-local PANEL, RAISED, INK, MUTE, AIR, STUDIO, RULE = UI.PANEL, UI.RAISED, UI.INK, UI.MUTE, UI.AIR, UI.STUDIO, UI.RULE
+local PANEL, RAISED, INK, MUTE, AIR, STUDIO, BLACK = UI.PANEL, UI.RAISED, UI.INK, UI.MUTE, UI.AIR, UI.STUDIO, UI.BLACK
 local PAD, GAP = UI.PAD, UI.GAP
 
 local LIST_WIDTH = 260
@@ -26,20 +26,24 @@ local LOAD_WIDTH = (RIGHT_WIDTH - GAP * (LOAD_COLUMNS - 1)) / LOAD_COLUMNS
 local TOGGLE_STEP = 24
 local CHECK_X = 8
 
-local LEAD = "Every boss reminder you have, from every raid, with Import and Export."
+local LEAD = "Every reminder you have, from every raid. Make custom reminders here with Create, and share them with Import and Export."
 local LEAD_RAID = "Pick a boss, then press + beside an ability to make a reminder for it. Reminders fire at the fight times you set on Trigger."
 local MAX_BOSSES = 16
+local GRID_COLUMNS, CARD_HEIGHT, CARD_GAP, CARD_SHADE = 3, 54, 12, 0.4
+local CARD_WIDTH = (UI.PAGE_WIDTH - PAD * 2 - CARD_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS
+local GRID_TOP = PAD + LABEL_HEIGHT + GAP
 local ROW_ICON = 22
-local PORTRAIT_ZOOM, CAMERA_SCALE = 0.55, 1.35
-local STAND = 0
-local SHADE_LEFT, SHADE_RIGHT = 0.9, 0.25
+-- The Dungeon Journal's boss portraits, 2:1, by encounter; Forever's own bosses have none.
+local PORTRAITS = { [1084] = 1379025 }
+-- The creature sits in the left of its portrait; this crop zooms in on it at the same 2:1 shape.
+local PORTRAIT_CROP = { 0, 0.7, 0.15, 0.85 }
+local TEXT_INSET = 9
 local TEXT_BACK = "< Bosses"
 local TEXT_REMINDERS = "%d reminders"
 local TEXT_NO_REMINDERS = "No reminders"
 local TEXT_NO_ENCOUNTER = "Encounter ID not known yet: reminders made here fire once an update has it."
-local TEXT_NO_ABILITIES = "No abilities known for this boss yet. Press + Reminder and type the spell ID under More options > Display."
-local TEXT_OTHER = "OTHER REMINDERS"
-local TEXT_ADD_ONE, TEXT_ADD_GENERAL = "+", "+ Reminder"
+local TEXT_NO_ABILITIES = "No abilities known for this boss yet. Make a custom reminder on All reminders."
+local TEXT_ADD_ONE = "+"
 local TEXT_ABILITY = "Spell %d"
 local TEXT_TEST_PULL, TEXT_TEST_STOP = "Test pull", "Stop test"
 local TEXT_AURAS = "Auras"
@@ -47,10 +51,11 @@ local TEXT_TEST_NOTHING = "Nothing to test for this boss: it has no abilities or
 local TEXT_ADD_HELP = "Click to make or edit this ability's reminder. + adds another reminder for it."
 local TEXT_GROUP_HELP = "Tick to turn the whole group on or off."
 local TEXT_PICK = "No boss reminders yet. Press Create to make one for a boss."
-local TEXT_PICK_RAID = "Pick a boss, then click one of its abilities to make a reminder for it."
+local TEXT_PICK_RAID = "Pick a boss to see its abilities."
+local TEXT_PICK_ABILITY = "Click one of its abilities to make a reminder for it."
 local TEXT_SEARCH = "SEARCH"
 local TEXT_CREATE, TEXT_IMPORT, TEXT_EXPORT_ALL = "Create", "Import", "Export all"
-local TEXT_PREVIEW, TEXT_DUPLICATE, TEXT_EXPORT = "Preview", "Duplicate", "Export"
+local TEXT_PREVIEW = "Preview"
 local TEXT_DELETE = "Delete"
 local TEXT_CONFIRM_DELETE = "Delete the reminder \"%s\"?"
 local TEXT_ENABLED = "Enabled"
@@ -564,15 +569,18 @@ function Render()
     if not page or not page:IsVisible() then return end
     allPane:SetShown(raid == nil)
     raidPane:SetShown(raid ~= nil)
-    empty:SetText(raid and TEXT_PICK_RAID or TEXT_PICK)
+    local grid = raid ~= nil and boss == nil
+    empty:ClearAllPoints()
+    empty:SetPoint("TOPLEFT", grid and PAD or PAD * 2 + LIST_WIDTH, -PAD)
+    empty:SetText(grid and TEXT_PICK_RAID or raid and TEXT_PICK_ABILITY or TEXT_PICK)
     if raid then RenderRaid() else RenderList() end
     local auras = aurasOpen and boss ~= nil
     aurasButton:SetPrimary(auras)
     aurasPane:SetShown(auras)
     if auras then aurasPane:ShowBoss(boss) end
-    right:SetShown(selected ~= nil and not auras)
-    empty:SetShown(selected == nil and not auras)
-    if not selected or auras then return end
+    right:SetShown(selected ~= nil and not auras and not grid)
+    empty:SetShown(grid or selected == nil and not auras)
+    if not selected or auras or grid then return end
     title:SetText(selected.name:upper())
     sub:SetText(TEXT_SUB:format(BossName(selected), selected.group ~= "" and selected.group or selected.type))
     if not more then tab = TABS[1] end
@@ -675,50 +683,33 @@ local function BuildLeft()
     listScroll:SetScrollChild(listContent)
 end
 
-local function LoadModel(model)
-    if not model.displayID then return end
-    model:SetDisplayInfo(model.displayID)
-    model:SetPortraitZoom(PORTRAIT_ZOOM)
-    model:SetCamDistanceScale(CAMERA_SCALE)
-    model:FreezeAnimation(STAND, 0, 0)
+local function Banner(parent, height, text)
+    local banner = CreateFrame("Frame", nil, parent)
+    banner:SetFrameLevel(parent:GetFrameLevel() + 1)
+    banner.portrait = banner:CreateTexture(nil, "ARTWORK")
+    banner.portrait:SetSize(height * 2, height)
+    banner.portrait:SetPoint("BOTTOMLEFT")
+    banner.portrait:SetTexCoord(unpack(PORTRAIT_CROP))
+    banner.textX = height * 2
+    banner.text = text
+    return banner
 end
 
-local function Banner(parent)
-    local model = CreateFrame("PlayerModel", nil, parent)
-    model:SetFrameLevel(parent:GetFrameLevel() + 1)
-    -- A model given its display while hidden draws nothing once shown.
-    model:SetScript("OnShow", LoadModel)
-    local front = CreateFrame("Frame", nil, parent)
-    front:SetAllPoints(model)
-    front:SetFrameLevel(parent:GetFrameLevel() + 2)
-    local shade = front:CreateTexture(nil, "BACKGROUND")
-    shade:SetAllPoints()
-    shade:SetColorTexture(1, 1, 1, 1)
-    local panel = { r = PANEL[1], g = PANEL[2], b = PANEL[3] }
-    RT.Gradient(shade, panel, panel, SHADE_LEFT, SHADE_RIGHT)
-    model.front, model.shade = front, shade
-    return model
+-- The banner's text starts after the portrait, like a Dungeon Journal boss button.
+local function ShowBanner(banner, b)
+    local portrait = PORTRAITS[b.encounter]
+    banner.portrait:SetTexture(portrait)
+    banner.portrait:SetShown(portrait ~= nil)
+    banner.text:SetPoint("LEFT", portrait and banner.textX or TEXT_INSET, 0)
 end
 
-local function ShowBanner(model, b)
-    model.displayID = b.model
-    model:SetShown(b.model ~= nil)
-    model.shade:SetShown(b.model ~= nil)
-    if b.model and model:IsVisible() then LoadModel(model) end
-end
-
-local function Count(b)
-    local n = 0
-    for _, alert in ipairs(Alerts.List()) do
-        if Alerts.IsFor(alert, b) then n = n + 1 end
-    end
-    return n
-end
-
+-- The reminders a boss's page shows: grouped ones and ones for its abilities. Custom ones live on All reminders.
 local function BossAlerts(b)
+    local known = {}
+    for _, id in ipairs(b.abilities) do known[id] = true end
     local list = {}
     for _, alert in ipairs(Alerts.List()) do
-        if Alerts.IsFor(alert, b) then list[#list + 1] = alert end
+        if Alerts.IsFor(alert, b) and (alert.group ~= "" or known[alert.spellID]) then list[#list + 1] = alert end
     end
     return list
 end
@@ -780,13 +771,17 @@ local function Entry(i)
         Render()
     end)
     row:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(INK[1], INK[2], INK[3])
         if not self.spellID then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetSpellByID(self.spellID)
         GameTooltip:AddLine(TEXT_ADD_HELP, MUTE[1], MUTE[2], MUTE[3])
         GameTooltip:Show()
     end)
-    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row:SetScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(unpack(self.edge))
+        GameTooltip:Hide()
+    end)
     entries[i] = row
     return row
 end
@@ -805,15 +800,16 @@ local function AbilityRow(i, y, spellID, first, own)
     row.icon:ClearAllPoints()
     row.icon:SetPoint("LEFT", CHECK_X, 0)
     row.icon:Show()
-    row.icon:SetTexture(spellID and C_Spell.GetSpellTexture(spellID) or nil)
+    row.icon:SetTexture(C_Spell.GetSpellTexture(spellID))
     PlaceName(row, row.icon)
-    local name = spellID and (C_Spell.GetSpellName(spellID) or TEXT_ABILITY:format(spellID)) or TEXT_OTHER
+    local name = C_Spell.GetSpellName(spellID) or TEXT_ABILITY:format(spellID)
     if own then name = name .. "  " .. Alerts.TimesText(Alerts.TimesFor(own, own.phases[1])) end
     row.name:SetText(name)
-    row.name:SetTextColor(unpack((spellID and (not own or own.enabled)) and INK or MUTE))
-    row.add:SetShown(spellID ~= nil)
+    row.name:SetTextColor(unpack((not own or own.enabled) and INK or MUTE))
+    row.add:Show()
     local on = own ~= nil and own == selected
-    Paint(row, on and RAISED or PANEL, on and AIR or PANEL)
+    row.edge = on and AIR or BLACK
+    Paint(row, on and RAISED or PANEL, row.edge)
     row:Show()
 end
 
@@ -833,7 +829,8 @@ local function ReminderRow(i, y, alert)
     row.name:SetTextColor(unpack(alert.enabled and INK or MUTE))
     row.add:Hide()
     local on = alert == selected
-    Paint(row, on and RAISED or PANEL, on and AIR or PANEL)
+    row.edge = on and AIR or BLACK
+    Paint(row, on and RAISED or PANEL, row.edge)
     row:Show()
 end
 
@@ -857,13 +854,8 @@ local function GroupHead(i, y, name, list)
         head.check:SetScript("OnLeave", function() GameTooltip:Hide() end)
         head.name = Label(head, UI.SMALL_SIZE, MUTE)
         head.name:SetPoint("LEFT", head.check, "RIGHT", GAP, 0)
-        head.name:SetPoint("RIGHT", -70, 0)
+        head.name:SetPoint("RIGHT", -GAP, 0)
         head.name:SetWordWrap(false)
-        head.export = Button(head, TEXT_EXPORT, false, function()
-            Flush()
-            ShowPopup(false, Alerts.Export(head.list))
-        end)
-        head.export:SetPoint("RIGHT", -6, 0)
         groupHeads[i] = head
     end
     local all = true
@@ -876,7 +868,7 @@ local function GroupHead(i, y, name, list)
 end
 
 local function RenderAbilities()
-    local mine, other, grouped, groups = {}, {}, {}, {}
+    local mine, grouped, groups = {}, {}, {}
     local known = {}
     for _, id in ipairs(boss.abilities) do known[id] = true end
     for _, alert in ipairs(BossAlerts(boss)) do
@@ -891,8 +883,6 @@ local function RenderAbilities()
                 groups[#groups + 1] = alert.group
             end
             table.insert(grouped[alert.group], alert)
-        elseif not ability then
-            other[#other + 1] = alert
         end
     end
     table.sort(groups)
@@ -923,16 +913,6 @@ local function RenderAbilities()
             end
         end
     end
-    if #other > 0 then
-        i = i + 1
-        AbilityRow(i, y, nil)
-        y = y + LIST_ROW + 2
-        for _, alert in ipairs(other) do
-            i = i + 1
-            ReminderRow(i, y, alert)
-            y = y + LIST_ROW + 2
-        end
-    end
     for k = i + 1, #entries do entries[k]:Hide() end
     for k = h + 1, #groupHeads do groupHeads[k]:Hide() end
     abilityContent:SetHeight(y + CARD_INSET)
@@ -956,34 +936,48 @@ function RenderRaid()
             row.boss = b
             row.name:SetText(b.name)
             ShowBanner(row.banner, b)
-            local n = Count(b)
+            local n = #BossAlerts(b)
             local stats = RT.BossStats.For(b.encounter)
             row.sub:SetText((n > 0 and TEXT_REMINDERS:format(n) or TEXT_NO_REMINDERS) .. (stats and "   " .. stats or ""))
-            Paint(row, PANEL, PANEL)
         end
     end
 end
 
 local function BuildRaidPane()
     raidPane = CreateFrame("Frame", nil, page)
-    raidPane:SetPoint("TOPLEFT")
-    raidPane:SetPoint("BOTTOMLEFT")
-    raidPane:SetWidth(PAD * 2 + LIST_WIDTH)
+    raidPane:SetAllPoints()
     bossRows = { view = CreateFrame("Frame", nil, raidPane) }
     bossRows.view:SetAllPoints()
+    local colour = RT.Window.RAID_COLOUR
     for i = 1, MAX_BOSSES do
         local row = CreateFrame("Button", nil, bossRows.view, "BackdropTemplate")
-        row:SetSize(LIST_WIDTH, LIST_ROW)
-        row:SetPoint("TOPLEFT", PAD, -PAD - (i - 1) * (LIST_ROW + 2))
-        row.banner = Banner(row)
+        row:SetSize(CARD_WIDTH, CARD_HEIGHT)
+        local column, line = (i - 1) % GRID_COLUMNS, math.floor((i - 1) / GRID_COLUMNS)
+        row:SetPoint("TOPLEFT", PAD + column * (CARD_WIDTH + CARD_GAP), -(GRID_TOP + line * (CARD_HEIGHT + CARD_GAP)))
+        Paint(row, PANEL, BLACK)
+        row:SetBackdropColor(PANEL[1], PANEL[2], PANEL[3], CARD_SHADE)
+        local text = CreateFrame("Frame", nil, row)
+        text:SetPoint("TOP")
+        text:SetPoint("BOTTOMRIGHT", -TEXT_INSET, 0)
+        row.banner = Banner(row, CARD_HEIGHT - 2, text)
         row.banner:SetPoint("TOPLEFT", 1, -1)
         row.banner:SetPoint("BOTTOMRIGHT", -1, 1)
-        row.name = Label(row.banner.front, UI.BODY_SIZE, INK)
-        row.name:SetPoint("TOPLEFT", 9, -4)
-        row.name:SetWidth(LIST_WIDTH - 20)
+        text:SetFrameLevel(row.banner:GetFrameLevel() + 1)
+        -- The same band as the section header above.
+        local band = row.banner:CreateTexture(nil, "BACKGROUND")
+        band:SetAllPoints()
+        band:SetColorTexture(1, 1, 1, 1)
+        RT.Gradient(band, colour, colour, RT.Window.BAND_ALPHA, 0)
+        row.name = Label(text, UI.BODY_SIZE, INK)
+        row.name:SetPoint("TOPLEFT", 0, -11)
+        row.name:SetPoint("RIGHT")
         row.name:SetWordWrap(false)
-        row.sub = Label(row.banner.front, UI.SMALL_SIZE, MUTE)
-        row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
+        row.sub = Label(text, UI.SMALL_SIZE, MUTE)
+        row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
+        row.sub:SetPoint("RIGHT")
+        row.sub:SetWordWrap(false)
+        row:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(INK[1], INK[2], INK[3]) end)
+        row:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(BLACK[1], BLACK[2], BLACK[3]) end)
         row:SetScript("OnClick", function(self)
             Flush()
             boss = self.boss
@@ -993,53 +987,43 @@ local function BuildRaidPane()
     end
 
     abilityView = CreateFrame("Frame", nil, raidPane)
-    abilityView:SetAllPoints()
+    abilityView:SetPoint("TOPLEFT")
+    abilityView:SetPoint("BOTTOMLEFT")
+    abilityView:SetWidth(PAD * 2 + LIST_WIDTH)
     local back = Button(abilityView, TEXT_BACK, false, function()
         Flush()
-        boss, aurasOpen = nil, false
+        boss, selected, aurasOpen = nil, nil, false
         Render()
     end)
     back:SetPoint("TOPLEFT", PAD, -PAD)
-    abilityBanner = Banner(abilityView)
+    abilityBanner = Banner(abilityView, UI.BUTTON_HEIGHT)
     abilityBanner:SetPoint("TOPLEFT", back, "TOPRIGHT", GAP, 0)
     abilityBanner:SetPoint("BOTTOMRIGHT", abilityView, "TOPLEFT", PAD + LIST_WIDTH, -PAD - UI.BUTTON_HEIGHT)
-    Display.FrameBorder(abilityBanner.front)
-    abilityTitle = Label(abilityBanner.front, UI.BODY_SIZE, INK)
-    abilityTitle:SetPoint("LEFT", GAP, 0)
+    Display.FrameBorder(abilityBanner)
+    abilityTitle = Label(abilityBanner, UI.BODY_SIZE, INK)
     abilityTitle:SetPoint("RIGHT", -GAP, 0)
     abilityTitle:SetWordWrap(false)
+    abilityBanner.text = abilityTitle
     abilityNote = Label(abilityView, UI.SMALL_SIZE + 1, MUTE)
     abilityNote:SetPoint("TOPLEFT", back, "BOTTOMLEFT", 0, -GAP * 2)
     abilityNote:SetWidth(LIST_WIDTH)
-    local import = Button(abilityView, TEXT_IMPORT, false, function()
-        Flush()
-        ShowPopup(true)
-    end)
-    import:SetPoint("BOTTOMLEFT", PAD, PAD)
-    local export = Button(abilityView, TEXT_EXPORT, false, function()
-        Flush()
-        ShowPopup(false, Alerts.Export(BossAlerts(boss)))
-    end)
-    export:SetPoint("LEFT", import, "RIGHT", GAP, 0)
-    aurasButton = Button(abilityView, TEXT_AURAS, false, function()
-        Flush()
-        aurasOpen = not aurasOpen
-        Render()
-    end)
-    aurasButton:SetPoint("LEFT", export, "RIGHT", GAP, 0)
-    local general = Button(abilityView, TEXT_ADD_GENERAL, true, function() NewReminder(boss) end)
-    general:SetPoint("BOTTOMLEFT", PAD, PAD + UI.BUTTON_HEIGHT + GAP)
     local test = Button(abilityView, TEXT_TEST_PULL, false, function()
         if RT.Engine.IsTestPull() then return RT.Engine.Stop() end
         Flush()
         if not RT.Engine.TestPull(boss) then RT.Print(TEXT_TEST_NOTHING) end
     end)
-    test:SetPoint("LEFT", general, "RIGHT", GAP, 0)
+    test:SetPoint("BOTTOMLEFT", PAD, PAD)
+    aurasButton = Button(abilityView, TEXT_AURAS, false, function()
+        Flush()
+        aurasOpen = not aurasOpen
+        Render()
+    end)
+    aurasButton:SetPoint("LEFT", test, "RIGHT", GAP, 0)
     RT.Listen("TestPullStarted", function() test:SetLabel(TEXT_TEST_STOP) end)
     RT.Listen("TestEnded", function() test:SetLabel(TEXT_TEST_PULL) end)
     abilityScroll = CreateFrame("ScrollFrame", "ForeverRaidToolsAbilityScroll", abilityView, "UIPanelScrollFrameTemplate")
     abilityScroll:SetPoint("TOPLEFT", abilityNote, "BOTTOMLEFT", 0, -GAP * 2)
-    abilityScroll:SetPoint("BOTTOMLEFT", PAD, PAD + UI.BUTTON_HEIGHT * 2 + GAP * 3)
+    abilityScroll:SetPoint("BOTTOMLEFT", PAD, PAD + UI.BUTTON_HEIGHT + GAP * 2)
     abilityScroll:SetWidth(LIST_WIDTH - UI.SCROLL_BAR)
     abilityContent = CreateFrame("Frame", nil, abilityScroll)
     abilityContent:SetSize(LIST_WIDTH - UI.SCROLL_BAR, 1)
@@ -1062,22 +1046,11 @@ local function BuildHead()
         end)
     end)
     deleteButton:SetPoint("TOPRIGHT")
-    local export = Button(right, TEXT_EXPORT, false, function()
-        Flush()
-        ShowPopup(false, Alerts.Line(selected))
-    end)
-    export:SetPoint("RIGHT", deleteButton, "LEFT", -GAP, 0)
-    local duplicate = Button(right, TEXT_DUPLICATE, false, function()
-        Flush()
-        selected = Alerts.Duplicate(selected)
-        Render()
-    end)
-    duplicate:SetPoint("RIGHT", export, "LEFT", -GAP, 0)
     local preview = Button(right, TEXT_PREVIEW, false, function()
         Flush()
         Display.Show(Alerts.Reminder(selected, selected.lead), math.max(1, selected.lead))
     end)
-    preview:SetPoint("RIGHT", duplicate, "LEFT", -GAP, 0)
+    preview:SetPoint("RIGHT", deleteButton, "LEFT", -GAP, 0)
     local enabledLabel = Label(right, UI.BODY_SIZE, INK)
     enabledLabel:SetPoint("RIGHT", preview, "LEFT", -GAP * 2, 0)
     enabledLabel:SetText(TEXT_ENABLED)
@@ -1111,7 +1084,7 @@ local function BuildFields()
     previewStrip:SetPoint("TOPLEFT", 0, -(HEAD_TOP + CELL_HEIGHT))
     previewStrip:SetSize(RIGHT_WIDTH, PREVIEW_HEIGHT)
     previewStrip:SetClipsChildren(true)
-    Paint(previewStrip, STUDIO, RULE)
+    Paint(previewStrip, STUDIO, BLACK)
     local label = Label(previewStrip, UI.SMALL_SIZE, MUTE)
     label:SetPoint("TOPLEFT", GAP + 2, -GAP)
     label:SetText(TEXT_PREVIEW_LABEL)

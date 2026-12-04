@@ -142,7 +142,7 @@ local LOOKS = {
         { "slider", "size", "Button size", 14, 60, 1 },
         { "slider", "spacing", "Spacing", 0, 20, 1 },
         { "toggle", "utility", "Ready check and pull buttons" },
-        { "toggle", "groupOnly", "Only while in a group" },
+        { "dropdown", "visibility", "Show it", RT.Markers.VISIBILITY },
         { "backing", "back", "Background texture" },
         { "colour", "backColour", "Background colour" },
         { "toggle", "border", "Border" },

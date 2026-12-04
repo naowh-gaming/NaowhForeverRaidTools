@@ -27,9 +27,7 @@ local TABS = {
         { title = "BOSS BARS", note = "The game's Boss Timeline setting must stay on.", rows = {
             { "toggle", "enabled", "Show boss bars" },
             { "button", TEXT_TEST, function() BossBars.Test() end, TEXT_TEST_BUTTON },
-            { "button", TEXT_MOVE, function()
-                if Display.IsUnlocked() then Display.Lock() else Display.Unlock() end
-            end, TEXT_MOVE_BUTTON },
+            { "button", TEXT_MOVE, function() RT.Window.Move() end, TEXT_MOVE_BUTTON },
             { "toggle", "fillUp", "Fill the bars up instead of draining them" },
             { "slider", "limit", "Most bars at once", 1, 20, 1 },
         } },

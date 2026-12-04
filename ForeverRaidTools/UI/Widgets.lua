@@ -18,10 +18,13 @@ local MUTE = { T.muted.r, T.muted.g, T.muted.b }
 local AIR = { T.accent.r, T.accent.g, T.accent.b }
 local SOFT = { T.accentSoft.r, T.accentSoft.g, T.accentSoft.b }
 local AIR_INK = STUDIO
+local BLACK = { 0, 0, 0 }
 
 local BUTTON_HEIGHT, BUTTON_PAD = 26, 22
 local SCROLL_BAR = 24
 local BODY_SIZE, SMALL_SIZE = 13, 11
+-- A font file loads on first use; text measured before then comes back narrow, so start the load now.
+UIParent:CreateFontString(nil, "BACKGROUND"):SetFont(FONT, BODY_SIZE, "")
 local BOX_SIZE, BOX_INSET = 16, 3
 local TRACK_HEIGHT, THUMB_WIDTH, THUMB_HEIGHT = 4, 8, 16
 local VALUE_WIDTH = 40
@@ -31,13 +34,15 @@ local CONFIRM_WIDTH, CONFIRM_HEIGHT = 360, 120
 local TEXT_CONFIRM, TEXT_CANCEL = "Confirm", "Cancel"
 local MENU_ROW, MENU_ROWS, MENU_EDGE, MENU_INSET, MENU_GAP, MENU_MIN_WIDTH = 22, 10, 1, 8, 2, 150
 local MENU_BAR, MENU_THUMB = 8, 28
-local LIFT_ALPHA, SHEEN_ALPHA = 0.05, 0.08
+local LIFT_ALPHA, SHEEN_ALPHA = 0.08, 0.14
+local CARD_FILL = 0.82
+local ROW_BORDER_INSET = 2
 local ROCK = "Interface\\FrameGeneral\\UI-Background-Rock"
 local ROCK_SHADE, ROCK_ALPHA = 0.55, 0.5
 local TEXT_MENU_ARROW = "v"
 
 UI.STUDIO, UI.PANEL, UI.PANEL2, UI.RAISED, UI.RULE = STUDIO, PANEL, PANEL2, RAISED, RULE
-UI.INK, UI.MUTE, UI.AIR, UI.AIR_INK = INK, MUTE, AIR, AIR_INK
+UI.INK, UI.MUTE, UI.AIR, UI.AIR_INK, UI.BLACK = INK, MUTE, AIR, AIR_INK, BLACK
 UI.LIVE_MUTE = { 0.227, 0.247, 0.294 }
 UI.BAD = { 1, 0.294, 0.294 }
 UI.GOOD = { 0.184, 0.824, 0.478 }
@@ -87,6 +92,9 @@ local Kinds = RT.Shared.Kinds
 local NewCard = Kinds.card.New
 Kinds.card.New = function(view)
     local card = NewCard(view)
+    local fill = card:CreateTexture(nil, "BACKGROUND", nil, 1)
+    fill:SetAllPoints()
+    fill:SetColorTexture(T.panel.r, T.panel.g, T.panel.b, CARD_FILL)
     Lift(card, true)
     return card
 end
@@ -95,7 +103,7 @@ local settingKind = RT.Shared.Settings.kinds.setting
 local NewSetting = settingKind.New
 settingKind.New = function(view)
     local row = NewSetting(view)
-    RT.Display.FrameBorder(row)
+    RT.Display.FrameBorder(row, ROW_BORDER_INSET)
     return row
 end
 
@@ -109,6 +117,13 @@ local function Label(parent, size, colour)
 end
 UI.Label = Label
 
+-- GetStringWidth reads 0 until the font has drawn, so measure again each frame until it has.
+local function FitLabel(self)
+    local width = self.label:GetStringWidth()
+    if width > 0 and not self.fixed then self:SetWidth(width + BUTTON_PAD) end
+    self:SetScript("OnUpdate", width == 0 and not self.fixed and (self.label:GetText() or "") ~= "" and FitLabel or nil)
+end
+
 local function Button(parent, text, primary, onClick)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b.flat = true
@@ -117,19 +132,19 @@ local function Button(parent, text, primary, onClick)
     b:SetHeight(BUTTON_HEIGHT)
     function b:SetLabel(value)
         self.label:SetText(value:upper())
-        if not self.fixed then self:SetWidth(self.label:GetStringWidth() + BUTTON_PAD) end
+        FitLabel(self)
     end
     -- Important buttons are Naowh Forever's HUD Editor blue and the rest grey; a pressed or chosen one is the lighter
     -- blue with a white edge. Dropdowns are buttons drawn as fields.
     function b:SetPrimary(on)
         self.primary = on
-        local fill, edge, ink = RAISED, RAISED, INK
+        local fill, edge, ink = RAISED, BLACK, INK
         if self.field then
             fill, edge = STUDIO, RULE
         elseif on then
             fill, edge, ink = SOFT, INK, AIR_INK
         elseif self.accent then
-            fill, edge, ink = AIR, AIR, AIR_INK
+            fill, ink = AIR, AIR_INK
         end
         Paint(self, fill, edge)
         self.label:SetTextColor(ink[1], ink[2], ink[3])
@@ -138,11 +153,12 @@ local function Button(parent, text, primary, onClick)
     b:SetPrimary(false)
     b:SetLabel(text)
     b:SetScript("OnEnter", function(self)
-        if self.field or not (self.accent or self.primary) then
+        if self.field then
             self:SetBackdropBorderColor(MUTE[1], MUTE[2], MUTE[3])
-        else
-            self:SetBackdropColor(SOFT[1], SOFT[2], SOFT[3])
+            return
         end
+        self:SetBackdropBorderColor(INK[1], INK[2], INK[3])
+        if self.accent or self.primary then self:SetBackdropColor(SOFT[1], SOFT[2], SOFT[3]) end
     end)
     b:SetScript("OnLeave", function(self) self:SetPrimary(self.primary) end)
     b:SetScript("OnClick", onClick)

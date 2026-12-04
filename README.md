@@ -89,13 +89,13 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   as `phase:N;at:S;`, `row:KEY;name:...;` and `cast:KEY;ph:N;time:S;dur:S;` lines under the boss header, so they go to
   the raid with it. Simulate plays the reminders from where you are looking. In a fight, a phase's reminders run from
   its start time in the loaded note's timings; a phase with no start time does not fire.
-- Raids: a sidebar entry per Forever raid listing its bosses; clicking an ability makes its reminder (with
-  the casts placed on the Timeline as its times) and + adds another, and All reminders lists every one with import
-  and export as text. The editor has a live preview and a Basics tab (show as, text, how early, trigger times,
+- Raids: a sidebar entry per Forever raid showing its bosses as cards; a boss opens its abilities, where clicking
+  one makes its reminder (with the casts placed on the Timeline as its times) and + adds another. All reminders lists
+  every one, makes custom reminders that are not tied to an ability, and imports and exports them as text. The editor has a live preview and a Basics tab (show as, text, how early, trigger times,
   speech or a sound); More options adds four tabs: Display (text, bar, icon or circle, time it stays up, bar ticks, own colours,
   raid frame glow, the player's taunt), Trigger (one or more phases, shared or per-phase times), Sound
   (speech, countdown or a sound) and Load (roles, classes, specs, names). Reminders can be put in groups
-  that turn on, off and export together. A reminder keeps its boss's name, so one made before the raid data has
+  that turn on and off together. A reminder keeps its boss's name, so one made before the raid data has
   that boss's encounter ID fires once it does.
 - Ready check: empty slots, minimum item level, enchants, durability, group number and
   note assignments, shown as one text block; Ready Check screen to configure it.
@@ -103,8 +103,8 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
 - Profiles: create, load, copy, reset, delete, main profile, use on all characters, and import or export
   as text, optionally with boss reminders.
 - Raid Tools: whisper and guild invites, auto-accept guild invites, auto-promote, a raid break timer
-  (`/frt break 5`), a pull timer (`/frt pull`, or Pull on the Tonight screen) that the game sends to the whole
-  group, with the last seconds counted aloud, auto-repair and a loot reminder. Boss Block can hide the boss emote
+  (`/break 5`), a pull timer (`/pull`, or Pull on the Tonight screen) that the game sends to the whole
+  group, with the last seconds counted aloud, auto-repair, a loot reminder and the combat log turned on in raids (off by default). Boss Block can hide the boss emote
   text and the talking head during raid boss fights (both off by default).
 - Raid note on screen: from the start of a raid boss fight to its end, your assignment and your reminder lines of the
   loaded notes (phase, time, spell icon, text), up to 15 lines. Placed and styled under Size and Move.
@@ -112,7 +112,7 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   game's encounter events and shown on each boss card and boss page under Raids.
 - Marker bar (off by default): one row of the eight symbols and a clear button. Left-click marks your target,
   right-click places that world marker, Shift clears; placed world markers grey out with a line under them. Ready
-  Check and Pull buttons at the end. Placed and styled under Size and Move.
+  Check and Pull buttons at the end. Shown in raids, in any group or always; its own Marker Bar section.
 - Buffs: inside raid instances only, a row of missing consumables (food, flask, elixirs, scrolls, other buffs, weapon
   stones and oils), raid buffs and your class buffs, ported from Naowh Forever's buff reminders without the camp,
   profession and sleeping bag parts. Clicking an icon uses or casts it; hovering lists the matching items in your bags.
@@ -137,7 +137,10 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   Each preset line counts every item of its kind, Forever's own copies included;
   + adds an item, right-click removes one. Opens on joining a
   raid group, at a set day and time, or only by command.
-- `/frt`, `/frt test`, `/frt move`, `/frt send`, `/frt clear`, `/frt pull`.
+- `/frt`, `/frt test`, `/frt move`, `/frt send`, `/frt clear`, `/pull`, `/break` (left to BigWigs or DBM when
+  either is loaded).
+- Size and Move puts the window away and shows a bar at the top of the screen: pick which groups of displays to
+  show (boss bars, raid leader and buffs to start with), then Save and exit.
 
 ## Built-in boss times
 

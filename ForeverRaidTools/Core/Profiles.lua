@@ -38,6 +38,7 @@ local ALIGN = { Left = true, Center = true, Right = true }
 CHOICES["bossBar.outline"] = { None = true, Thin = true, Thick = true }
 CHOICES["bossBar.nameAlign"], CHOICES["bossBar.timeAlign"] = ALIGN, ALIGN
 CHOICES["bossBar.iconSide"] = { Left = true, Right = true }
+CHOICES["markers.visibility"] = { ["In a raid"] = true, ["In a group"] = true, Always = true }
 CHOICES["bossBar.grow"], CHOICES["bossEmph.grow"] = { Up = true, Down = true }, { Up = true, Down = true }
 
 CHOICES["general.scale"] = {}

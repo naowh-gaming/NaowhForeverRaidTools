@@ -263,7 +263,7 @@ local function OnUpdate(_, elapsed)
     sinceTick = 0
     if BossBars.Update() then return end
     events:SetScript("OnUpdate", nil)
-    if Display.IsUnlocked() then ShowSamples() end
+    if Display.IsUnlocked("BossBar") then ShowSamples() end
 end
 
 local function Active()
@@ -305,7 +305,7 @@ local function Apply()
     elseif C_EncounterTimeline.HasAnyEvents() then
         Start()
     end
-    if Display.IsUnlocked() and not next(shown) then ShowSamples() end
+    if Display.IsUnlocked("BossBar") and not next(shown) then ShowSamples() end
 end
 
 function BossBars.IsTesting()
@@ -350,8 +350,8 @@ RT.Listen("TestEnded", function()
     Apply()
 end)
 RT.Listen("ProfileChanged", Apply)
-RT.Listen("Unlocked", function(unlocked)
-    if unlocked and not next(shown) then ShowSamples() else HideSamples() end
+RT.Listen("Unlocked", function()
+    if Display.IsUnlocked("BossBar") and not next(shown) then ShowSamples() else HideSamples() end
 end)
 RT.OnReady(function()
     events:RegisterEvent("PLAYER_ENTERING_WORLD")

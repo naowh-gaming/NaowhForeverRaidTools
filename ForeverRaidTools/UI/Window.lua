@@ -15,7 +15,7 @@ local CLAMP_SIDE = 450
 local SCREEN_MARGIN = 32
 local BRAND = { logo = 40, x = 12, gap = 10, nameSize = 16, subSize = 11 }
 local NAV = { top = 8, step = 30, row = 28, inset = 8, gutter = 12, iconX = 14, icon = 20, labelX = 42, size = 14,
-    fill = 0.16, marker = 3, bandSize = 11, bandX = 20, bandH = 28, crop = 0.08 }
+    fill = 0.3, marker = 1, bandSize = 11, bandX = 20, bandH = 28, crop = 0.08 }
 local HEAD = { x = 26, crumbY = 18, crumbSize = 12, titleY = 40, titleSize = 24, subY = 86, subSize = 12, subRoom = 900 }
 local TAB = { x = 26, pad = 14, size = 13, gap = 2, line = 2 }
 local TOP = { gap = 18, buttonH = 32, buttonW = 110, close = 28 }
@@ -55,6 +55,7 @@ for _, section in ipairs({
             "bossbars.abilities", "bossbars.game" } },
     { id = "auras", label = "Auras", colour = "ffd447", icon = "Spell_Holy_WordFortitude", pages = { "aurasounds", "auratracking", "auraglows", "buffs" } },
     { id = "interrupts", label = "Interrupts", colour = "ff8c42", icon = "Ability_Kick", pages = { "interrupts" } },
+    { id = "markers", label = "Marker Bar", colour = "c58cff", icon = "Ability_Hunter_SniperShot", pages = { "markers" } },
     { id = "leader", label = "Raid Leader", band = "LEADER", colour = "4db5f5", icon = "Ability_Warrior_RallyingCry",
         pages = { "raidtools", "ready", "assignments", "versions" } },
     { id = "nicknames", label = "Nicknames", colour = "7ee081", icon = "INV_Scroll_03", pages = { "nicknames" } },
@@ -65,8 +66,10 @@ for _, section in ipairs(SECTIONS) do
     section.colour = { r = tonumber(hex:sub(1, 2), 16) / 255, g = tonumber(hex:sub(3, 4), 16) / 255,
         b = tonumber(hex:sub(5, 6), 16) / 255 }
 end
+Window.RAID_COLOUR, Window.BAND_ALPHA = SECTIONS[1].colour, BAND_ALPHA
 
 local frame, body, header, moveButton
+local reopen
 local pages = {}
 local current, currentSection
 local tabs = {}
@@ -109,16 +112,12 @@ local function PaintNav()
 end
 
 local function PaintTabs()
-    local x = TAB.x
     for i, tab in ipairs(tabs) do
         local pageID = currentSection.pages[i]
         local page = pageID and pages[pageID]
         tab:SetShown(page ~= nil and #currentSection.pages > 1)
         if page then
             tab.text:SetText(page.label)
-            tab:SetWidth(math.ceil(tab.text:GetStringWidth()) + TAB.pad * 2)
-            tab:SetPoint("BOTTOMLEFT", x, 0)
-            x = x + tab:GetWidth() + TAB.gap
             local on = page == current
             local ink = on and T.fg or T.muted
             tab.text:SetTextColor(ink.r, ink.g, ink.b, 1)
@@ -247,14 +246,16 @@ local function NavButton(side, section, y)
     nav:SetPoint("RIGHT", -NAV.gutter, 0)
     nav:SetHeight(NAV.row)
     local c = section.colour
-    nav.fill = Solid(nav, "BACKGROUND", c, NAV.fill)
+    nav.fill = nav:CreateTexture(nil, "BACKGROUND")
     nav.fill:SetAllPoints()
+    nav.fill:SetColorTexture(1, 1, 1, 1)
+    RT.Gradient(nav.fill, c, c, NAV.fill, 0)
     nav.hover = Solid(nav, "BACKGROUND", T.fg, 0.04)
     nav.hover:SetAllPoints()
     nav.hover:Hide()
     nav.marker = Solid(nav, "ARTWORK", c, 1)
-    nav.marker:SetPoint("TOPLEFT", -NAV.inset, -4)
-    nav.marker:SetPoint("BOTTOMLEFT", -NAV.inset, 4)
+    nav.marker:SetPoint("TOPLEFT")
+    nav.marker:SetPoint("BOTTOMLEFT")
     nav.marker:SetWidth(NAV.marker)
     nav.icon = nav:CreateTexture(nil, "ARTWORK")
     nav.icon:SetTexture(ICONS .. section.icon)
@@ -339,10 +340,7 @@ local function BuildTop()
     Rule(top, "BOTTOMLEFT", top, "BOTTOMLEFT", true):SetPoint("BOTTOMRIGHT")
     local close = RT.Button(top, TEXT_CLOSE, TOP.close, TOP.close, function() frame:Hide() end, true)
     close:SetPoint("RIGHT", -TOP.gap, 0)
-    moveButton = RT.Button(top, TEXT_MOVE, TOP.buttonW, TOP.buttonH, function()
-        if Display.IsUnlocked() then Display.Lock() else Display.Unlock() end
-        PaintNav()
-    end)
+    moveButton = RT.Button(top, TEXT_MOVE, TOP.buttonW, TOP.buttonH, function() Window.Move() end)
     moveButton:SetPoint("RIGHT", close, "LEFT", -TOP.gap, 0)
     local test = RT.Button(top, TEXT_TEST, TOP.buttonW, TOP.buttonH, function()
         if current.Save then current.Save() end
@@ -383,7 +381,14 @@ local function BuildTop()
         local tab = CreateFrame("Button", nil, strip)
         tab:SetHeight(TAB_H)
         tab.text = Font(tab, TAB.size, nil, T.muted)
-        tab.text:SetPoint("CENTER")
+        -- Tabs size from their text's anchors: GetStringWidth reads 0 before the font has drawn.
+        if i == 1 then
+            tab.text:SetPoint("LEFT", strip, "BOTTOMLEFT", TAB.x + TAB.pad, TAB_H / 2)
+        else
+            tab.text:SetPoint("LEFT", tabs[i - 1], "RIGHT", TAB.gap + TAB.pad, 0)
+        end
+        tab:SetPoint("LEFT", tab.text, "LEFT", -TAB.pad, 0)
+        tab:SetPoint("RIGHT", tab.text, "RIGHT", TAB.pad, 0)
         tab.line = Solid(tab, "ARTWORK", T.accent, 1)
         tab.line:SetPoint("BOTTOMLEFT")
         tab.line:SetPoint("BOTTOMRIGHT")
@@ -451,6 +456,7 @@ local function Build()
         Display.Lock()
     end)
     frame:SetScript("OnShow", function(self)
+        reopen = false
         ListenForEscape(self)
         ApplyScale()
     end)
@@ -464,7 +470,23 @@ RT.Listen("ProfileChanged", ApplyScale)
 
 RT.Listen("Unlocked", function()
     if frame then PaintNav() end
+    if reopen and not Display.IsUnlocked() then
+        reopen = false
+        -- A boss pull also locks the displays; the window stays away for the fight.
+        if not C_InstanceEncounter.IsEncounterInProgress() then
+            frame:Show()
+            Open(current.id)
+        end
+    end
 end)
+
+-- Size and Move puts the window away while the displays are placed, and brings it back on Save and exit.
+function Window.Move()
+    if Display.IsUnlocked() then return Display.Lock() end
+    reopen = frame ~= nil and frame:IsShown()
+    if reopen then frame:Hide() end
+    Display.Unlock()
+end
 
 function Window.Frame()
     return frame
