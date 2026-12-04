@@ -40,7 +40,7 @@ function Versions.Mine(kind, name)
     end
     local alerts = RT.Alerts.List()
     for i = 1, #alerts do
-        if alerts[i].name:lower() == name:lower() then return Versions.Hash(RT.Alerts.Line(alerts[i])) end
+        if alerts[i].name:sub(1, MAX_NAME):lower() == name:lower() then return Versions.Hash(RT.Alerts.Line(alerts[i])) end
     end
     return TEXT_NO_ALERT
 end

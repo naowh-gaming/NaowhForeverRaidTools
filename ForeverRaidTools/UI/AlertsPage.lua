@@ -53,7 +53,18 @@ local TEXT_ABILITY = "Spell %d"
 local TEXT_TEST_PULL, TEXT_TEST_STOP = "Test pull", "Stop test"
 local TEXT_AURAS = "Auras"
 local TEXT_TEST_NOTHING = "Nothing to test for this boss: it has no abilities or reminders yet."
-local TEXT_ADD_HELP = "Click to make or edit this ability's reminder. + adds another reminder for it."
+local TEXT_ADD_HELP = "Click to make or edit this ability's reminder. + adds another reminder for it. Right-click a reminder for more."
+-- The right-click menu's labels, and what Copy takes from each editor tab; a reminder's name, text and spell stay its own.
+local MENU = {
+    text = { check = "Raid version check", duplicate = "Duplicate", copy = "Copy %s", paste = "Paste %s",
+        ungroup = "Remove from group", delete = "Delete" },
+    order = { "Display", "Trigger", "Sound", "Load" },
+    Display = { "type", "lead", "sticky", "hideTimer", "hideSwipe", "ticks", "taunt", "glow", "colour", "ink", "glowColour" },
+    Trigger = { "phases", "times", "ownTimes", "phaseTimes" },
+    Sound = { "tts", "say", "ttsTimer", "countdown", "sound" },
+    Load = { "roles", "classes", "specs", "names" },
+}
+local TEXT_MENU = MENU.text
 local TEXT_GROUP_HELP = "Tick to turn the whole group on or off."
 local TEXT_PICK = "No boss reminders yet. Press Create to make one for a boss."
 local TEXT_PICK_RAID = "Pick a boss to see its abilities."
@@ -105,6 +116,7 @@ local more = false
 local loadFrame, specTop, specChecks, specNote, namesCell = nil, 0, {}, nil, nil
 local popup, aurasPane, aurasButton
 local selected, tab = nil, TABS[1]
+local menuState = {}
 local aurasOpen = false
 
 local Render, RenderRaid
@@ -520,6 +532,78 @@ local function BossName(alert)
     return alert.encounterID ~= 0 and TEXT_BOSS:format(alert.encounterID) or TEXT_NO_BOSS
 end
 
+local function ConfirmDelete(alert)
+    UI.Confirm(TEXT_CONFIRM_DELETE:format(alert.name), function()
+        Alerts.Remove(alert)
+        if selected == alert then selected = not raid and Alerts.List()[1] or nil end
+        Render()
+    end)
+end
+
+local function AlertMenu(alert)
+    Flush()
+    local function CopyValue(value)
+        if type(value) ~= "table" then return value end
+        local out = {}
+        for k, v in pairs(value) do out[k] = CopyValue(v) end
+        return out
+    end
+    local items = {}
+    local function Add(label, run) items[#items + 1] = { label = label, run = run } end
+    -- The raid answers a reminder check by name, so it is only offered for a name no other reminder shares.
+    local same = 0
+    for _, other in ipairs(Alerts.List()) do
+        if other.name:lower() == alert.name:lower() then same = same + 1 end
+    end
+    if RT.CanLead() and same == 1 then
+        Add(TEXT_MENU.check, function()
+            RT.Versions.Check("E", alert.name)
+            RT.Window.Open("versions")
+        end)
+    end
+    Add(TEXT_MENU.duplicate, function()
+        selected = Alerts.Duplicate(alert)
+        aurasOpen = false
+    end)
+    for _, section in ipairs(MENU.order) do
+        Add(TEXT_MENU.copy:format(section), function()
+            local copied = { section = section, values = {} }
+            for _, key in ipairs(MENU[section]) do copied.values[key] = CopyValue(alert[key]) end
+            menuState.copied = copied
+        end)
+    end
+    local from = menuState.copied
+    if from then
+        Add(TEXT_MENU.paste:format(from.section), function()
+            for _, key in ipairs(MENU[from.section]) do alert[key] = CopyValue(from.values[key]) end
+        end)
+    end
+    if alert.group ~= "" then Add(TEXT_MENU.ungroup, function() alert.group = "" end) end
+    Add(TEXT_MENU.delete, function() ConfirmDelete(alert) end)
+
+    local menuAnchor = menuState.anchor
+    if not menuAnchor then
+        menuAnchor = CreateFrame("Frame", nil, page)
+        menuAnchor:SetSize(1, 1)
+        menuAnchor.defaultLabel = ""
+        function menuAnchor.Pick() end
+        menuAnchor:SetScript("OnHide", UI.CloseMenu)
+        menuState.anchor = menuAnchor
+    end
+    local labels = {}
+    for i, item in ipairs(items) do labels[i] = item.label end
+    menuAnchor.values, menuAnchor.value = labels, nil
+    menuAnchor.onChange = function(_, index)
+        items[index].run()
+        Render()
+    end
+    local x, y = GetCursorPosition()
+    local scale = menuAnchor:GetEffectiveScale()
+    menuAnchor:ClearAllPoints()
+    menuAnchor:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    UI.OpenMenu(menuAnchor)
+end
+
 local function NewListRow()
     local row = CreateFrame("Button", nil, listContent, "BackdropTemplate")
     row:SetSize(LIST_WIDTH - UI.SCROLL_BAR - CARD_INSET * 2, LIST_ROW)
@@ -529,7 +613,9 @@ local function NewListRow()
     row.name:SetWordWrap(false)
     row.sub = Label(row, UI.SMALL_SIZE, MUTE)
     row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
-    row:SetScript("OnClick", function(self)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then return AlertMenu(self.alert) end
         Flush()
         selected = self.alert
         Render()
@@ -772,8 +858,13 @@ local function Entry(i)
     row.add.fixed = true
     row.add:SetWidth(UI.BUTTON_HEIGHT)
     row.add:SetPoint("RIGHT", -6, 0)
-    row:SetScript("OnClick", function(self)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
         local alert = self.alert or self.first
+        if button == "RightButton" then
+            if alert then AlertMenu(alert) end
+            return
+        end
         if not alert then
             if self.spellID then NewReminder(boss, self.spellID) end
             return
@@ -1088,12 +1179,7 @@ local function BuildHead()
 
     deleteButton = Button(right, TEXT_DELETE, false, function()
         Flush()
-        local alert = selected
-        UI.Confirm(TEXT_CONFIRM_DELETE:format(alert.name), function()
-            Alerts.Remove(alert)
-            if selected == alert then selected = not raid and Alerts.List()[1] or nil end
-            Render()
-        end)
+        ConfirmDelete(selected)
     end)
     deleteButton:SetPoint("TOPRIGHT")
     local preview = Button(right, TEXT_PREVIEW, false, function()
