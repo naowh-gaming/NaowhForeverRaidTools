@@ -67,7 +67,7 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
 
 ## What works in 0.1.0
 
-- Notes, laid out like Northern Sky Raid Tools' notes: Shared Notes (Load & Send to the raid) and
+- Notes: Shared Notes (Load & Send to the raid) and
   Personal Notes, each a list with a boss filter beside a row-by-row builder or raw text, a Timeline
   button, and on Shared Notes the received note with when it arrived and an unload button. A personal
   note can auto-load for its boss and your spec (a spec note wins over an All specs note).
@@ -168,8 +168,8 @@ Phase 2 and later start at a yell listed in `Tools/boss-times/phases.json`
 
 ## Why
 
-- **One reminder set, plain text.** Sets use the same line grammar raid leaders already write for
-  Northern Sky Raid Tools, so existing notes paste in unchanged. The code is our own.
+- **One reminder set, plain text.** Sets use the line grammar raid leaders already write, so
+  existing notes paste in unchanged.
 - **Time from the pull, not the combat log.** The combat log is closed to addons on Forever, so
   reminders run from `ENCOUNTER_START` plus a timer.
 - **Phases after the first run from the note's timings.** Nothing on Forever tells an addon when a
