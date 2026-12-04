@@ -129,7 +129,7 @@ function ns.Button(parent, text, w, h, onClick, plain)
     local fill = plain and T.grey or T.accent
     local bg = ns.Solid(btn, "BACKGROUND", fill, 1)
     bg:SetAllPoints()
-    local border = ns.Border(btn, BLACK)
+    local border = ns.Border(btn, fill)
     local lbl = ns.Font(btn, BUTTON_TEXT_SIZE, nil, plain and T.fg or T.bg)
     lbl:SetPoint("CENTER")
     btn.label = lbl
@@ -137,13 +137,17 @@ function ns.Button(parent, text, w, h, onClick, plain)
     lbl:SetText(text)
     btn:SetScript("OnClick", function() if onClick then onClick() end end)
     btn:SetScript("OnEnter", function()
-        border:SetColor(T.fg.r, T.fg.g, T.fg.b)
-        if not plain then bg:SetColorTexture(T.accentSoft.r, T.accentSoft.g, T.accentSoft.b, 1) end
+        if plain then
+            border:SetColor(T.muted.r, T.muted.g, T.muted.b)
+        else
+            bg:SetColorTexture(T.accentSoft.r, T.accentSoft.g, T.accentSoft.b, 1)
+        end
     end)
     btn:SetScript("OnLeave", function()
-        border:SetColor(BLACK.r, BLACK.g, BLACK.b)
+        border:SetColor(fill.r, fill.g, fill.b)
         bg:SetColorTexture(fill.r, fill.g, fill.b, 1)
     end)
+    ns.Display.ButtonBorder(btn)
     return btn
 end
 

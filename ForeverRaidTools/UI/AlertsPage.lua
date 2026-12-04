@@ -28,10 +28,12 @@ local CHECK_X = 8
 
 local LEAD = "Every reminder you have, from every raid. Make custom reminders here with Create, and share them with Import and Export."
 local LEAD_RAID = "Pick a boss, then press + beside an ability to make a reminder for it. Reminders fire at the fight times you set on Trigger."
+local LEAD_ONE_BOSS = "Press + beside an ability to make a reminder for it. Reminders fire at the fight times you set on Trigger."
 local MAX_BOSSES = 16
-local GRID_COLUMNS, CARD_HEIGHT, CARD_GAP, CARD_SHADE = 3, 54, 12, 0.4
-local CARD_WIDTH = (UI.PAGE_WIDTH - PAD * 2 - CARD_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS
-local GRID_TOP = PAD + LABEL_HEIGHT + GAP
+-- Boss cards: three to a row, tall enough for the last row to reach the page's bottom (up to maxH), a short last
+-- row centred, and the journal portrait at its own 128 x 64.
+local GRID = { cols = 3, portrait = 64, minH = 66, maxH = 120, gap = 12, top = 34, nameSize = 15, shade = 0.4, hover = 0.08 }
+local CARD_WIDTH = (UI.PAGE_WIDTH - PAD * 2 - GRID.gap * (GRID.cols - 1)) / GRID.cols
 local ROW_ICON = 22
 -- The Dungeon Journal's boss portraits, 2:1, by encounter; Forever's own bosses have none.
 local PORTRAITS = { [1084] = 1379025 }
@@ -569,6 +571,7 @@ function Render()
     if not page or not page:IsVisible() then return end
     allPane:SetShown(raid == nil)
     raidPane:SetShown(raid ~= nil)
+    if raid and #raid.bosses == 1 then boss = raid.bosses[1] end
     local grid = raid ~= nil and boss == nil
     empty:ClearAllPoints()
     empty:SetPoint("TOPLEFT", grid and PAD or PAD * 2 + LIST_WIDTH, -PAD)
@@ -925,15 +928,48 @@ local function RenderAbilities()
     abilityNote:SetText(table.concat(notes, "\n"))
 end
 
+-- A raid with one boss opens its abilities with no Back button, so the title banner starts at the edge.
+local function PlaceAbilityHead(single)
+    local back = abilityView.back
+    back:SetShown(not single)
+    abilityBanner:ClearAllPoints()
+    if single then
+        abilityBanner:SetPoint("TOPLEFT", PAD, -PAD)
+    else
+        abilityBanner:SetPoint("TOPLEFT", back, "TOPRIGHT", GAP, 0)
+    end
+    abilityBanner:SetPoint("BOTTOMRIGHT", abilityView, "TOPLEFT", PAD + LIST_WIDTH, -PAD - UI.BUTTON_HEIGHT)
+end
+
+local function PlaceCards(count)
+    local cols, gap = GRID.cols, GRID.gap
+    local lines = math.max(1, math.ceil(count / cols))
+    local room = UI.PAGE_HEIGHT - GRID.top - PAD - gap * (lines - 1)
+    local h = math.max(GRID.minH, math.min(GRID.maxH, math.floor(room / lines)))
+    local lastCount = count - (lines - 1) * cols
+    for i = 1, count do
+        local col, line = (i - 1) % cols, math.floor((i - 1) / cols)
+        local shift = line == lines - 1 and (cols - lastCount) * (CARD_WIDTH + gap) / 2 or 0
+        local row = bossRows[i]
+        row:SetSize(CARD_WIDTH, h)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", PAD + shift + col * (CARD_WIDTH + gap), -(GRID.top + line * (h + gap)))
+    end
+end
+
 function RenderRaid()
+    PlaceAbilityHead(#raid.bosses == 1)
     bossRows.view:SetShown(boss == nil)
     abilityView:SetShown(boss ~= nil)
     if boss then return RenderAbilities() end
+    PlaceCards(math.min(#raid.bosses, MAX_BOSSES))
+    local colour = RT.Window.RAID_COLOURS[raid.key]
     for i = 1, MAX_BOSSES do
         local row, b = bossRows[i], raid.bosses[i]
         row:SetShown(b ~= nil)
         if b then
             row.boss = b
+            RT.Gradient(row.band, colour, colour, RT.Window.BAND_ALPHA, 0)
             row.name:SetText(b.name)
             ShowBanner(row.banner, b)
             local n = #BossAlerts(b)
@@ -948,36 +984,38 @@ local function BuildRaidPane()
     raidPane:SetAllPoints()
     bossRows = { view = CreateFrame("Frame", nil, raidPane) }
     bossRows.view:SetAllPoints()
-    local colour = RT.Window.RAID_COLOUR
     for i = 1, MAX_BOSSES do
         local row = CreateFrame("Button", nil, bossRows.view, "BackdropTemplate")
-        row:SetSize(CARD_WIDTH, CARD_HEIGHT)
-        local column, line = (i - 1) % GRID_COLUMNS, math.floor((i - 1) / GRID_COLUMNS)
-        row:SetPoint("TOPLEFT", PAD + column * (CARD_WIDTH + CARD_GAP), -(GRID_TOP + line * (CARD_HEIGHT + CARD_GAP)))
         Paint(row, PANEL, BLACK)
-        row:SetBackdropColor(PANEL[1], PANEL[2], PANEL[3], CARD_SHADE)
+        row:SetBackdropColor(PANEL[1], PANEL[2], PANEL[3], GRID.shade)
         local text = CreateFrame("Frame", nil, row)
         text:SetPoint("TOP")
         text:SetPoint("BOTTOMRIGHT", -TEXT_INSET, 0)
-        row.banner = Banner(row, CARD_HEIGHT - 2, text)
+        row.banner = Banner(row, GRID.portrait, text)
         row.banner:SetPoint("TOPLEFT", 1, -1)
         row.banner:SetPoint("BOTTOMRIGHT", -1, 1)
+        row.banner.portrait:ClearAllPoints()
+        row.banner.portrait:SetPoint("LEFT")
         text:SetFrameLevel(row.banner:GetFrameLevel() + 1)
-        -- The same band as the section header above.
-        local band = row.banner:CreateTexture(nil, "BACKGROUND")
-        band:SetAllPoints()
-        band:SetColorTexture(1, 1, 1, 1)
-        RT.Gradient(band, colour, colour, RT.Window.BAND_ALPHA, 0)
-        row.name = Label(text, UI.BODY_SIZE, INK)
-        row.name:SetPoint("TOPLEFT", 0, -11)
+        -- The same band as the section header above, in the raid's colour.
+        row.band = row.banner:CreateTexture(nil, "BACKGROUND")
+        row.band:SetAllPoints()
+        row.band:SetColorTexture(1, 1, 1, 1)
+        local hover = row.banner:CreateTexture(nil, "OVERLAY")
+        hover:SetAllPoints()
+        hover:SetColorTexture(1, 1, 1, GRID.hover)
+        hover:Hide()
+        row:SetScript("OnEnter", function() hover:Show() end)
+        row:SetScript("OnLeave", function() hover:Hide() end)
+        row.name = Label(text, GRID.nameSize, INK)
+        row.name:SetPoint("LEFT", 0, 8)
         row.name:SetPoint("RIGHT")
+        row.name:SetJustifyV("MIDDLE")
         row.name:SetWordWrap(false)
-        row.sub = Label(text, UI.SMALL_SIZE, MUTE)
-        row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
+        row.sub = Label(text, UI.SMALL_SIZE + 1, MUTE)
+        row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -4)
         row.sub:SetPoint("RIGHT")
         row.sub:SetWordWrap(false)
-        row:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(INK[1], INK[2], INK[3]) end)
-        row:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(BLACK[1], BLACK[2], BLACK[3]) end)
         row:SetScript("OnClick", function(self)
             Flush()
             boss = self.boss
@@ -996,9 +1034,8 @@ local function BuildRaidPane()
         Render()
     end)
     back:SetPoint("TOPLEFT", PAD, -PAD)
+    abilityView.back = back
     abilityBanner = Banner(abilityView, UI.BUTTON_HEIGHT)
-    abilityBanner:SetPoint("TOPLEFT", back, "TOPRIGHT", GAP, 0)
-    abilityBanner:SetPoint("BOTTOMRIGHT", abilityView, "TOPLEFT", PAD + LIST_WIDTH, -PAD - UI.BUTTON_HEIGHT)
     Display.FrameBorder(abilityBanner)
     abilityTitle = Label(abilityBanner, UI.BODY_SIZE, INK)
     abilityTitle:SetPoint("RIGHT", -GAP, 0)
@@ -1161,6 +1198,6 @@ local function Tab(forRaid, lead)
 end
 
 for _, r in ipairs(RT.RaidData) do
-    RT.Window.AddPage("raids." .. r.key, r.name, Tab(r, LEAD_RAID))
+    RT.Window.AddPage("raids." .. r.key, r.name, Tab(r, #r.bosses == 1 and LEAD_ONE_BOSS or LEAD_RAID))
 end
 RT.Window.AddPage("alerts", "All reminders", Tab(nil, LEAD))

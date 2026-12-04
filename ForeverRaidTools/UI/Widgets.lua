@@ -138,13 +138,13 @@ local function Button(parent, text, primary, onClick)
     -- blue with a white edge. Dropdowns are buttons drawn as fields.
     function b:SetPrimary(on)
         self.primary = on
-        local fill, edge, ink = RAISED, BLACK, INK
+        local fill, edge, ink = RAISED, RAISED, INK
         if self.field then
             fill, edge = STUDIO, RULE
         elseif on then
             fill, edge, ink = SOFT, INK, AIR_INK
         elseif self.accent then
-            fill, ink = AIR, AIR_INK
+            fill, edge, ink = AIR, AIR, AIR_INK
         end
         Paint(self, fill, edge)
         self.label:SetTextColor(ink[1], ink[2], ink[3])
@@ -153,15 +153,15 @@ local function Button(parent, text, primary, onClick)
     b:SetPrimary(false)
     b:SetLabel(text)
     b:SetScript("OnEnter", function(self)
-        if self.field then
+        if self.field or not (self.accent or self.primary) then
             self:SetBackdropBorderColor(MUTE[1], MUTE[2], MUTE[3])
-            return
+        else
+            self:SetBackdropColor(SOFT[1], SOFT[2], SOFT[3])
         end
-        self:SetBackdropBorderColor(INK[1], INK[2], INK[3])
-        if self.accent or self.primary then self:SetBackdropColor(SOFT[1], SOFT[2], SOFT[3]) end
     end)
     b:SetScript("OnLeave", function(self) self:SetPrimary(self.primary) end)
     b:SetScript("OnClick", onClick)
+    RT.Display.ButtonBorder(b)
     return b
 end
 UI.Button = Button
