@@ -14,7 +14,8 @@
 - Boss reminders: a live preview, Circle as a display, time a reminder stays up after it lands, hide
   timer and swipe, bar ticks, own text colour, raid frame glow, the player's taunt as the spell, several
   phases with shared or per-phase times, a sound instead of speech, specs, and groups in the ability list
-  that turn on and off together. Raids > a raid > a boss. Custom reminders: All reminders > Create.
+  that turn on and off together. Raids > a raid > a boss. Custom reminders: All reminders > Create, or + Reminder on a
+  boss. Trigger times are set on All reminders.
 - Boss Bars section: fill or drain, background colour, outline and alignment of the text, icon side,
   zoom and gap, role and danger icons, a bar limit, emphasized bars in their own spot or not, per-ability
   bar, emphasis, colour, countdown and sound, the game's timeline settings, and Start test with the game's
