@@ -47,9 +47,14 @@ end
 
 function Versions.Check(kind, name)
     name = name:sub(1, MAX_NAME)
-    check = { id = tostring(math.random(100000, 999999)), mine = Versions.Mine(kind, name), values = {} }
+    check = { id = tostring(math.random(100000, 999999)), kind = kind, name = name, mine = Versions.Mine(kind, name),
+        values = {} }
     if IsInRaid() and not RT.Comms.SendVersionAsk(kind, check.id, name) then check = nil end
     RT.Fire("VersionsChanged")
+end
+
+function Versions.Current()
+    if check then return check.kind, check.name, check.id end
 end
 
 function Versions.Rows()
