@@ -50,8 +50,8 @@ RT.OnReady(function()
         local run = COMMANDS[strlower(word)] or Help
         run(argument)
     end
-    -- BigWigs and DBM own /pull and /break when they are loaded.
-    if C_AddOns.IsAddOnLoaded("BigWigs") or C_AddOns.IsAddOnLoaded("DBM-Core") then return end
+    -- DBM owns /pull and /break when it is loaded.
+    if C_AddOns.IsAddOnLoaded("DBM-Core") then return end
     SLASH_FOREVERRAIDTOOLSPULL1 = "/pull"
     SlashCmdList.FOREVERRAIDTOOLSPULL = RT.RaidTools.Pull
     SLASH_FOREVERRAIDTOOLSBREAK1 = "/break"
