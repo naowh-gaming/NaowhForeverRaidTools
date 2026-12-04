@@ -10,7 +10,7 @@
   editor for each raid boss's abilities, a Timeline with phase timings, text, bar, icon and circle
   displays with speech, boss bars, aura sounds, tracking and glows, an interrupt rotation, ready
   check, assignments, raid tools, nicknames, version check, a Raid List of consumables (/raidlist)
-  and profiles you can share as text. Open it with /frt.
+  and profiles you can share as text. Open it with /frt or /nfrt.
 - Boss reminders: a live preview, Circle as a display, time a reminder stays up after it lands, hide
   timer and swipe, bar ticks, own text colour, raid frame glow, the player's taunt as the spell, several
   phases with shared or per-phase times, a sound instead of speech, specs, and groups in the ability list

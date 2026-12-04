@@ -1,4 +1,4 @@
--- Commands.lua: the /frt chat command.
+-- Commands.lua: the /frt (or /nfrt) chat command.
 local _, RT = ...
 
 local Store, Engine, Comms, Window = RT.Store, RT.Engine, RT.Comms, RT.Window
@@ -6,7 +6,7 @@ local Store, Engine, Comms, Window = RT.Store, RT.Engine, RT.Comms, RT.Window
 local TEXT_NOTHING = "No raid note is loaded."
 local TEXT_CLEARED = "Raid note unloaded."
 local HELP = {
-    "/frt - open or close the window",
+    "/frt or /nfrt - open or close the window",
     "/frt test - run the loaded notes now; again to stop",
     "/frt move - unlock or lock the displays",
     "/frt send - send the loaded raid note to the group",
@@ -44,6 +44,7 @@ local COMMANDS = { [""] = Window.Toggle, test = Engine.Test, move = Window.Move,
 
 RT.OnReady(function()
     SLASH_FOREVERRAIDTOOLS1 = "/frt"
+    SLASH_FOREVERRAIDTOOLS2 = "/nfrt"
     SlashCmdList.FOREVERRAIDTOOLS = function(msg)
         local word, argument = strtrim(msg or ""):match("^(%S*)%s*(.*)$")
         local run = COMMANDS[strlower(word)] or Help
