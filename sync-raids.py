@@ -41,7 +41,8 @@ def main():
             encounter = int(encounters.split(",")[0]) if encounters else 0
             bosses.append((name, npc, int(model) if model else None, encounter, abilities.get(npc, [])))
         raids.append((key, NAME.search(text).group(1), bosses))
-    raids.sort(key=lambda raid: raid[1])
+    # Single-boss raids (Onyxia) sort after the full raids.
+    raids.sort(key=lambda raid: (len(raid[2]) == 1, raid[1]))
 
     lines = [HEADER]
     for key, name, bosses in raids:

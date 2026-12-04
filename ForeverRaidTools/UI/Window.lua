@@ -70,7 +70,8 @@ local RAID_COLOUR = "ff5a5f"
 local RAID_ICONS = { OnyxiasLair = "INV_Misc_Head_Dragon_Black", HyjalSummit = "Spell_Nature_Tranquility",
     BarrowDeeps = "INV_Misc_Bone_HumanSkull_01" }
 local RAID_ICON = "INV_Misc_Head_Dragon_01"
-local RAID_COLOURS = { OnyxiasLair = "d23a2a", HyjalSummit = "3fb34f", BarrowDeeps = "8a63d2" }
+-- Muted so the header and card text reads over them.
+local RAID_COLOURS = { OnyxiasLair = "b2483c", HyjalSummit = "4c9d57", BarrowDeeps = "8e72c0" }
 
 local SECTIONS = {}
 for i, raid in ipairs(RT.RaidData) do
