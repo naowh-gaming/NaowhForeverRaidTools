@@ -17,9 +17,6 @@ RT.RaidData = {
         { name = "Nythus the Dreambound", npc = 250078, model = nil, encounter = 0, abilities = {} },
         { name = "The Wild King", npc = 250079, model = nil, encounter = 0, abilities = {} },
     } },
-    { key = "OnyxiasLair", name = "Onyxia's Lair", bosses = {
-        { name = "Onyxia", npc = 10184, model = 8570, encounter = 1084, abilities = { 15847, 17086, 18392, 18435, 18500, 19633, 19983, 20019, 20279, 22191 } },
-    } },
     { key = "BarrowDeeps", name = "The Barrow Deeps", bosses = {
         { name = "Deepscar Matriarch", npc = 259867, model = nil, encounter = 0, abilities = {} },
         { name = "Elder Tangleclaw", npc = 259904, model = nil, encounter = 0, abilities = {} },
@@ -29,5 +26,8 @@ RT.RaidData = {
         { name = "Del'lynar Songwood", npc = 259911, model = nil, encounter = 0, abilities = {} },
         { name = "Ravus and Darlissa", npc = 259905, model = nil, encounter = 0, abilities = {} },
         { name = "Sonya Darkhallow", npc = 259912, model = nil, encounter = 0, abilities = {} },
+    } },
+    { key = "OnyxiasLair", name = "Onyxia's Lair", bosses = {
+        { name = "Onyxia", npc = 10184, model = 8570, encounter = 1084, abilities = { 15847, 17086, 18392, 18435, 18500, 19633, 19983, 20019, 20279, 22191 } },
     } },
 }
