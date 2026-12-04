@@ -74,7 +74,7 @@ local function Methods(w)
         SetAttribute = function(self, key, value) self.attributes[key] = value end,
         GetChecked = function() return false end,
         GetNumLetters = function() return 0 end,
-        GetCursorPosition = function() return 0 end,
+        GetCursorPosition = function() return 0, 0 end,
         IsMovable = function() return true end,
     }
 end
@@ -344,6 +344,35 @@ end
 local made = RT.Alerts.List()[#RT.Alerts.List()]
 ok(#RT.Alerts.List() == alertsBefore + 1 and made.spellID == 18435 and made.boss == "Onyxia" and made.encounterID == 1084,
     "+ beside an ability makes a reminder for that boss and ability")
+made.roles = { tank = true }
+for _, f in ipairs(frames) do
+    if (rawget(f, "alert") == made or rawget(f, "first") == made) and f:IsVisible() then f.scripts.OnClick(f, "RightButton") end
+end
+local function MenuPick(label)
+    for _, f in ipairs(frames) do
+        if rawget(f, "onChange") and rawget(f, "defaultLabel") == "" and rawget(f, "values") then
+            for i, value in ipairs(f.values) do
+                if value == label then return f.onChange(value, i) end
+            end
+        end
+    end
+    error("no menu item " .. label)
+end
+local beforeMenu = #RT.Alerts.List()
+MenuPick("Duplicate")
+local copy = RT.Alerts.List()[#RT.Alerts.List()]
+ok(#RT.Alerts.List() == beforeMenu + 1 and copy.spellID == made.spellID, "right-click > Duplicate copies the reminder")
+MenuPick("Copy Load")
+copy.roles = {}
+for _, f in ipairs(frames) do
+    if rawget(f, "alert") == copy and f:IsVisible() then f.scripts.OnClick(f, "RightButton") end
+end
+MenuPick("Paste Load")
+ok(copy.roles.tank == true and copy.roles ~= made.roles, "Copy and Paste carry a tab's settings to another reminder")
+RT.Alerts.Remove(copy)
+for _, f in ipairs(frames) do
+    if (rawget(f, "alert") == made or rawget(f, "first") == made) and f:IsVisible() then f.scripts.OnClick(f, "LeftButton") end
+end
 local count = #RT.Alerts.List()
 for _, f in ipairs(frames) do
     if rawget(f, "label") and f.label.text == "DELETE" and f:IsVisible() then f.scripts.OnClick(f) end
