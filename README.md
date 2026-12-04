@@ -90,7 +90,8 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   the raid with it. Simulate plays the reminders from where you are looking. In a fight, a phase's reminders run from
   its start time in the loaded note's timings; a phase with no start time does not fire.
 - Raids: a sidebar entry per Forever raid showing its bosses as cards; a boss opens its abilities, where clicking
-  one makes its reminder (with the casts placed on the Timeline as its times) and + adds another. All reminders lists
+  one makes its reminder (with the casts placed on the Timeline as its times) and + adds another; + Reminder makes a custom
+  one for the boss and opens it on All reminders. Trigger times are set only on All reminders, which lists
   every one, makes custom reminders that are not tied to an ability, and imports and exports them as text. The editor has a live preview and a Basics tab (show as, text, how early, trigger times,
   speech or a sound); More options adds four tabs: Display (text, bar, icon or circle, time it stays up, bar ticks, own colours,
   raid frame glow, the player's taunt), Trigger (one or more phases, shared or per-phase times), Sound

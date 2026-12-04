@@ -436,6 +436,15 @@ ok(#RT.DB().auraSounds == soundsBefore + 1 and sound.spellID == 18431 and sound.
 ok(RT.AuraTracking.BossDebuffs() == RT.AuraTracking.List()[1], "a new install starts with the boss debuffs icon row")
 RT.AuraSounds.Remove(sound)
 aurasButton.scripts.OnClick(aurasButton)
+ClickAbility(18435)
+ok(not Visible("ADD"), "a raid page's reminder editor has no trigger times box")
+local beforeCustom = #RT.Alerts.List()
+Visible("+ REMINDER").scripts.OnClick(Visible("+ REMINDER"))
+local custom = RT.Alerts.List()[#RT.Alerts.List()]
+ok(#RT.Alerts.List() == beforeCustom + 1 and custom.encounterID == 1084 and Visible("CREATE") and Visible("ADD"),
+    "+ Reminder makes a boss reminder and opens it on All reminders, where its times are set")
+RT.Alerts.Remove(custom)
+RT.Window.Open("raids.OnyxiasLair")
 FlushTimers()
 RT.Window.Toggle()
 if not RT.Window.Frame():IsShown() then RT.Window.Toggle() end

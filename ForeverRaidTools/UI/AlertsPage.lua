@@ -27,8 +27,8 @@ local TOGGLE_STEP = 24
 local CHECK_X = 8
 
 local LEAD = "Every reminder you have, from every raid. Make custom reminders here with Create, and share them with Import and Export."
-local LEAD_RAID = "Pick a boss, then press + beside an ability to make a reminder for it. Reminders fire at the fight times you set on Trigger."
-local LEAD_ONE_BOSS = "Press + beside an ability to make a reminder for it. Reminders fire at the fight times you set on Trigger."
+local LEAD_RAID = "Pick a boss, then press + beside an ability to make a reminder for it. Reminders take the ability's cast times from the boss timeline; set your own times on All reminders."
+local LEAD_ONE_BOSS = "Press + beside an ability to make a reminder for it. Reminders take the ability's cast times from the boss timeline; set your own times on All reminders."
 local MAX_BOSSES = 16
 -- Boss cards: three to a row, tall enough for the last row to reach the page's bottom (up to maxH), a short last
 -- row centred, and the journal portrait at its own 128 x 64.
@@ -48,7 +48,7 @@ local TEXT_REMINDERS = "%d reminders"
 local TEXT_NO_REMINDERS = "No reminders"
 local TEXT_NO_ENCOUNTER = "Encounter ID not known yet: reminders made here fire once an update has it."
 local TEXT_NO_ABILITIES = "No abilities known for this boss yet. Make a custom reminder on All reminders."
-local TEXT_ADD_ONE = "+"
+local TEXT_ADD = { one = "+", general = "+ Reminder" }
 local TEXT_ABILITY = "Spell %d"
 local TEXT_TEST_PULL, TEXT_TEST_STOP = "Test pull", "Stop test"
 local TEXT_AURAS = "Auras"
@@ -95,7 +95,9 @@ local TEXT_SOUND_HELP = "A sound plays instead of the spoken words, at the same 
 local TEXT_LOAD_HELP = "Leave a row unticked or empty and it does not limit who sees the reminder."
 local TEXT_SPECS_HELP = "Tick a class to pick its specs."
 local TEXT_NO_SOUND, TEXT_PLAY = "None", "Play"
-local TEXT_MORE, TEXT_BASICS_HELP = "More options", "Times count from the pull. More options has phases, colours, bar ticks, raid frame glows and who it loads for."
+local TEXT_MORE = "More options"
+local TEXT_BASICS_HELP = { raid = "More options has phases, colours, bar ticks, raid frame glows and who it loads for.",
+    all = "Times count from the pull. More options has phases, colours, bar ticks, raid frame glows and who it loads for." }
 local TABS = { "Basics", "Display", "Trigger", "Sound", "Load" }
 local TYPES = { "Text", "Bar", "Icon", "Circle" }
 local ROLES = { { "tank", "Tank" }, { "healer", "Healer" }, { "dps", "DPS" }, { "melee", "Melee" }, { "ranged", "Ranged" } }
@@ -253,7 +255,7 @@ local function SetPhase(alert, phase, on)
 end
 
 local build = {}
--- Pieces the Basics tab shares with the full tabs.
+-- Pieces the Basics tab shares with the full tabs. Trigger times are edited on All reminders only.
 local part = {}
 
 function build.Display(parent)
@@ -321,10 +323,12 @@ function part.Times(parent, y)
     end
     Bind({ SetValue = function(_, alert)
         if not HasPhase(alert, timesPhase or 0) then timesPhase = alert.phases[1] end
+        heading:SetShown(raid == nil)
+        list:SetShown(raid == nil)
         local x = 0
         for p = 1, MAX_PHASES do
             local button = phaseButtons[p]
-            local shown = alert.ownTimes and HasPhase(alert, p)
+            local shown = raid == nil and alert.ownTimes and HasPhase(alert, p)
             button:SetShown(shown)
             if shown then
                 button:SetPoint("TOPLEFT", x, y - LABEL_HEIGHT)
@@ -366,21 +370,27 @@ function build.Basics(parent)
         function(alert) return alert.text end,
         function(alert, value) alert.text = value end)
     NumberCell(parent, 3, 1, "SHOW THIS EARLY (S)", "lead", 8)
-    local list = part.Times(parent, -2 * CELL_HEIGHT)
-    local side = Label(parent, UI.SMALL_SIZE, MUTE)
-    side:SetPoint("TOPLEFT", list, "TOPRIGHT", GAP * 3, 0)
-    side:SetText("SOUND")
+    part.Times(parent, -2 * CELL_HEIGHT)
     local x = TIMES_WIDTH + GAP * 3
-    local top = -2 * CELL_HEIGHT - LABEL_HEIGHT - GAP - UI.BUTTON_HEIGHT - LABEL_HEIGHT
+    local listTop = -2 * CELL_HEIGHT - LABEL_HEIGHT - GAP - UI.BUTTON_HEIGHT
     local width = RIGHT_WIDTH - x - GAP - 60
-    CheckAt(parent, x, top, width, "Speak it",
+    local side = CreateFrame("Frame", nil, parent)
+    side:SetSize(RIGHT_WIDTH - x, 1)
+    local label = Label(side, UI.SMALL_SIZE, MUTE)
+    label:SetPoint("TOPLEFT")
+    label:SetText("SOUND")
+    CheckAt(side, 0, -LABEL_HEIGHT, width, "Speak it",
         function(alert) return alert.tts end,
         function(alert, value) alert.tts = value end)
-    part.Sound(parent, x, top - UI.BUTTON_HEIGHT - GAP, width)
-    local help = Label(parent, UI.SMALL_SIZE + 1, MUTE)
-    help:SetPoint("TOPLEFT", x, top - (UI.BUTTON_HEIGHT + GAP) * 2 - GAP)
+    part.Sound(side, 0, -LABEL_HEIGHT - UI.BUTTON_HEIGHT - GAP, width)
+    local help = Label(side, UI.SMALL_SIZE + 1, MUTE)
+    help:SetPoint("TOPLEFT", 0, -LABEL_HEIGHT - (UI.BUTTON_HEIGHT + GAP) * 2 - GAP)
     help:SetWidth(RIGHT_WIDTH - x)
-    help:SetText(TEXT_BASICS_HELP)
+    Bind({ SetValue = function()
+        side:ClearAllPoints()
+        side:SetPoint("TOPLEFT", raid and 0 or x, raid and -2 * CELL_HEIGHT or listTop)
+        help:SetText(raid and TEXT_BASICS_HELP.raid or TEXT_BASICS_HELP.all)
+    end }, function() end)
 end
 
 function build.Trigger(parent)
@@ -390,14 +400,23 @@ function build.Trigger(parent)
             function(alert) return HasPhase(alert, p) end,
             function(alert, value) SetPhase(alert, p, value) end)
     end
-    ToggleCell(parent, 0, 1, 2, "Different times in each phase",
+    local own = ToggleCell(parent, 0, 1, 2, "Different times in each phase",
         function(alert) return alert.ownTimes end,
         function(alert, value) alert.ownTimes = value end)
     local list = part.Times(parent, -2 * CELL_HEIGHT)
     local help = Help(parent, 0, TEXT_TRIGGER_HELP)
-    help:ClearAllPoints()
-    help:SetPoint("TOPLEFT", list, "TOPRIGHT", GAP * 3, 0)
-    help:SetWidth(RIGHT_WIDTH - TIMES_WIDTH - GAP * 3)
+    Bind({ SetValue = function()
+        own:SetShown(raid == nil)
+        own.label:SetShown(raid == nil)
+        help:ClearAllPoints()
+        if raid then
+            help:SetPoint("TOPLEFT", 0, -CELL_HEIGHT)
+            help:SetWidth(RIGHT_WIDTH)
+        else
+            help:SetPoint("TOPLEFT", list, "TOPRIGHT", GAP * 3, 0)
+            help:SetWidth(RIGHT_WIDTH - TIMES_WIDTH - GAP * 3)
+        end
+    end }, function() end)
 end
 
 function build.Sound(parent)
@@ -854,7 +873,7 @@ local function Entry(i)
     row.name:SetPoint("RIGHT", -40, 0)
     row.name:SetJustifyV("MIDDLE")
     row.name:SetWordWrap(false)
-    row.add = Button(row, TEXT_ADD_ONE, false, function(self) NewReminder(boss, self:GetParent().spellID) end)
+    row.add = Button(row, TEXT_ADD.one, false, function(self) NewReminder(boss, self:GetParent().spellID) end)
     row.add.fixed = true
     row.add:SetWidth(UI.BUTTON_HEIGHT)
     row.add:SetPoint("RIGHT", -6, 0)
@@ -1148,12 +1167,21 @@ local function BuildRaidPane()
     abilityNote = Label(abilityView, UI.SMALL_SIZE + 1, MUTE)
     abilityNote:SetPoint("TOPLEFT", back, "BOTTOMLEFT", 0, -GAP * 2)
     abilityNote:SetWidth(LIST_WIDTH)
+    -- A custom reminder has no ability casts to time it, so it opens on All reminders where its times are set.
+    local custom = Button(abilityView, TEXT_ADD.general, true, function()
+        NewReminder(boss)
+        local alert = selected
+        RT.Window.Open("alerts")
+        selected = alert
+        Render()
+    end)
+    custom:SetPoint("BOTTOMLEFT", PAD, PAD)
     local test = Button(abilityView, TEXT_TEST_PULL, false, function()
         if RT.Engine.IsTestPull() then return RT.Engine.Stop() end
         Flush()
         if not RT.Engine.TestPull(boss) then RT.Print(TEXT_TEST_NOTHING) end
     end)
-    test:SetPoint("BOTTOMLEFT", PAD, PAD)
+    test:SetPoint("LEFT", custom, "RIGHT", GAP, 0)
     aurasButton = Button(abilityView, TEXT_AURAS, false, function()
         Flush()
         aurasOpen = not aurasOpen
