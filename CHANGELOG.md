@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- A Forever look for the window: a stone top bar, metal rails, each raid in its own colour with a header painting
+  and glowing veins on its page, and bosses as cards that fill the page. Onyxia's Lair opens straight on her
+  abilities. Buttons wear the panels' textured edge.
 - First beta of NF Raid Tools: raid reminders from Shared and Personal Notes, a reminder
   editor for each raid boss's abilities, a Timeline with phase timings, text, bar, icon and circle
   displays with speech, boss bars, aura sounds, tracking and glows, an interrupt rotation, ready

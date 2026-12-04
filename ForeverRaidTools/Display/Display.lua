@@ -24,6 +24,7 @@ local ICON_CROP = 0.08
 local EDGE = 1
 local PIXELS_EDGE, PIXELS_LEVEL = 16, 10
 local FRAME_BORDER = "Pixels Textured"
+local BUTTON_EDGE, BUTTON_HOVER = 12, 0.08
 local NAME_GAP = 3
 local DECIMALS_UNDER = 3
 local GO_UNDER = 0.5
@@ -135,14 +136,15 @@ local function Label(parent, size, flags)
     return fs
 end
 
-local function Border(frame, around)
+local function Border(frame, around, size)
+    local edge = size or PIXELS_EDGE
     local solid = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
     solid:SetPoint("TOPLEFT", around or frame, "TOPLEFT", -EDGE, EDGE)
     solid:SetPoint("BOTTOMRIGHT", around or frame, "BOTTOMRIGHT", EDGE, -EDGE)
     solid:SetColorTexture(0, 0, 0)
     local art = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    art:SetPoint("TOPLEFT", around or frame, "TOPLEFT", -PIXELS_EDGE / 2, PIXELS_EDGE / 2)
-    art:SetPoint("BOTTOMRIGHT", around or frame, "BOTTOMRIGHT", PIXELS_EDGE / 2, -PIXELS_EDGE / 2)
+    art:SetPoint("TOPLEFT", around or frame, "TOPLEFT", -edge / 2, edge / 2)
+    art:SetPoint("BOTTOMRIGHT", around or frame, "BOTTOMRIGHT", edge / 2, -edge / 2)
     art:Hide()
     local border = {}
     function border:SetStyle(name)
@@ -152,7 +154,7 @@ local function Border(frame, around)
         local path, tint = Media.Border(name)
         self.textured = path ~= nil
         if path then
-            art:SetBackdrop({ edgeFile = path, edgeSize = PIXELS_EDGE })
+            art:SetBackdrop({ edgeFile = path, edgeSize = edge })
             art:SetBackdropBorderColor(tint, tint, tint)
         end
     end
@@ -166,16 +168,25 @@ end
 
 Display.Border = Border
 
-function Display.FrameBorder(frame, inset)
+function Display.FrameBorder(frame, inset, size)
     local around
     if inset then
         around = frame:CreateTexture()
         around:SetPoint("TOPLEFT", inset, -inset)
         around:SetPoint("BOTTOMRIGHT", -inset, inset)
     end
-    local border = Border(frame, around)
+    local border = Border(frame, around, size)
     border:SetStyle(FRAME_BORDER)
     border:SetShown(true)
+    return border
+end
+
+-- Buttons wear the frames' border a size thinner, and a faint white wash that the HIGHLIGHT layer shows on hover.
+function Display.ButtonBorder(button)
+    local border = Display.FrameBorder(button, nil, BUTTON_EDGE)
+    local hover = button:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, BUTTON_HOVER)
     return border
 end
 

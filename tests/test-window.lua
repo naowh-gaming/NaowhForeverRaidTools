@@ -331,15 +331,11 @@ Store.Receive("EncounterID:663;Name:Raid plan\n", "Leader")
 RT.Fire("NotesChanged")
 FlushTimers()
 RT.Window.Open("raids.OnyxiasLair")
-for _, f in ipairs(frames) do
-    if rawget(f, "boss") and f.boss.name == "Onyxia" then f.scripts.OnClick(f) end
-end
 local portrait
 for _, f in ipairs(frames) do
-    local banner = rawget(f, "banner")
-    if banner and rawget(banner, "portrait") and rawget(banner.portrait, "texture") then portrait = banner.portrait.texture end
+    if rawget(f, "portrait") and rawget(f.portrait, "texture") then portrait = f.portrait.texture end
 end
-ok(portrait == 1379025, "Onyxia's row shows her Dungeon Journal portrait")
+ok(portrait == 1379025, "Onyxia's Lair opens straight on her abilities, with her Dungeon Journal portrait")
 local alertsBefore = #RT.Alerts.List()
 for _, f in ipairs(frames) do
     if rawget(f, "spellID") == 18435 and f.add then f.add.scripts.OnClick(f.add) end
