@@ -31,7 +31,7 @@ local TEXT_EMPTY = "Pick what to check and press Check versions. In a raid the l
 local TEXT_ALL_MATCH = "Everyone matches."
 local TEXT_SUMMARY = "%d of %d match"
 
-local page, what, nameLabel, nameWell, rows, empty, summary
+local page, what, nameLabel, nameWell, rows, empty, summary, shownCheck
 local hideSame = false
 
 local function Render()
@@ -63,6 +63,22 @@ local function ShowName()
     nameLabel:SetShown(choice.ask ~= nil)
     nameWell:SetShown(choice.ask ~= nil)
     nameLabel:SetText(choice.ask or "")
+end
+
+-- A check started elsewhere, such as a reminder's right-click menu, shows what it asked for.
+local function ShowCurrent()
+    local kind, name, id = Versions.Current()
+    if not kind or id == shownCheck then return end
+    shownCheck = id
+    for _, choice in ipairs(CHOICES) do
+        local k = KINDS[choice]
+        if k.kind == kind and (k.ask or k.name == name) then
+            what:SetValue(choice)
+            if k.ask then nameWell.box:SetText(name) end
+            ShowName()
+            return
+        end
+    end
 end
 
 local function OnCheck()
@@ -137,7 +153,10 @@ local function Build(parent)
     ShowName()
 end
 
-RT.Window.AddPage("versions", "Version Check", { lead = LEAD, Build = Build, Show = Render })
+RT.Window.AddPage("versions", "Version Check", { lead = LEAD, Build = Build, Show = function()
+    ShowCurrent()
+    Render()
+end })
 RT.Listen("VersionsChanged", function()
     if page and page:IsShown() then Render() end
 end)
