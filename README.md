@@ -129,7 +129,7 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   aura container so they work while auras are secret to addons.
 - Aura glows: a coloured border on the default raid frame of raiders with a dispellable debuff, a
   boss debuff or a buff by spell ID.
-- Boss bars: the game's boss timeline drawn as bars, BigWigs-style; a bar with 10 seconds or less
+- Boss bars: the game's boss timeline drawn as bars; a bar with 10 seconds or less
   left moves to a bigger emphasized display. The game's own timeline is hidden while they are on.
 - Raid List: a small shopping list of raid consumables (`/raidlist`) showing how many of each you carry,
   red when you have none, counting bags and bank. Starts from a preset for the character's class and spec:
@@ -137,8 +137,8 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
   Each preset line counts every item of its kind, Forever's own copies included;
   + adds an item, right-click removes one. Opens on joining a
   raid group, at a set day and time, or only by command.
-- `/frt` (or `/nfrt`), `/frt test`, `/frt move`, `/frt send`, `/frt clear`, `/pull`, `/break` (left to BigWigs or DBM when
-  either is loaded).
+- `/frt` (or `/nfrt`), `/frt test`, `/frt move`, `/frt send`, `/frt clear`, `/pull`, `/break` (left to DBM when
+  it is loaded).
 - Size and Move puts the window away and shows a bar at the top of the screen: pick which groups of displays to
   show (boss bars, raid leader and buffs to start with), then Save and exit.
 
@@ -148,17 +148,14 @@ Target client: WoW Forever only (`## Interface: 16001`, API checked against buil
 its reminder's times from them when the loaded notes have no placed casts for it; Test pull uses them
 the same way; on the Timeline, Edit timings > Use built-in times copies them into the note.
 
-The file is written by `python Tools/boss-times/boss_times.py`, from two sources:
+The file is written by `python Tools/boss-times/boss_times.py --recordings FILE`, where FILE is a
+raider's `WTF/Account/<account>/SavedVariables/ForeverRaidTools.lua`. The addon records every raid
+boss pull while recording is on (the default; turn it off with `/frt record` or Profiles > General):
+boss casts, yells and emotes, boss health and the game's timeline events, with anything the game
+hides written as `?`. Kills win over wipes. A boss with no recorded pulls has no built-in times.
 
-- `--bigwigs DIR`: a BigWigs boss-module checkout. Its timers are read as text, never run, and
-  repeated up to `--cap` seconds into a phase. Onyxia comes from BigWigs_Classic this way.
-- `--recordings FILE`: a raider's `WTF/Account/<account>/SavedVariables/ForeverRaidTools.lua`.
-  The addon records every raid boss pull while recording is on (the default; turn it off with `/frt record` or Profiles > General): boss casts,
-  yells and emotes, boss health and the game's timeline events, with anything the game hides
-  written as `?`. Kills win over wipes; a boss with recordings ignores BigWigs.
-
-Phase 2 and later start at a BigWigs stage yell, or at a yell listed in `Tools/boss-times/phases.json`
-(`{"1084": [{"phase": 2, "yell": "from above"}]}`) for bosses BigWigs does not have.
+Phase 2 and later start at a yell listed in `Tools/boss-times/phases.json`
+(`{"1084": [{"phase": 2, "yell": "from above"}]}`).
 
 ## Not built yet
 

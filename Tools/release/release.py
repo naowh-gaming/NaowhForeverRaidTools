@@ -228,8 +228,8 @@ def prepare(root, version=None, bump="patch", fetch_body=pr_body):
     match = VERSION.fullmatch(version)
     if not match:
         raise ReleaseError(f"'{version}' is not a version like 0.1.0-beta")
-    # The packager publishes a tag without "beta" or "alpha" as a full release everywhere,
-    # CurseForge included; before 1.0.0 every release is a pre-release.
+    # A tag without "beta" or "alpha" is published as a full release; before 1.0.0 every
+    # release is a pre-release.
     suffix = (match.group(4) or "").lower()
     if match.group(1) == "0" and "beta" not in suffix and "alpha" not in suffix:
         raise ReleaseError(f"{version}: versions before 1.0.0 are pre-releases, add -beta")

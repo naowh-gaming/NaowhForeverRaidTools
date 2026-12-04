@@ -42,5 +42,5 @@
   General > Record raid boss pulls, or with /frt record.
 - Size and Move closes the window and shows a bar at the top of the screen with the groups of displays to
   show and Save and exit.
-- /pull and /break, unless BigWigs or DBM is loaded.
+- /pull and /break, unless DBM is loaded.
 - Combat log on in raids, off by default. Raid Leader > Raid Tools > Other.
