@@ -11,7 +11,7 @@ local function NotTimed()
 end
 
 local GROUPS = {
-    { title = "RAID LIST", note = "Shows how many of each you carry, red when you have none. In the window, + adds an item and right-click removes one.", rows = {
+    { title = "RAID LIST", note = "How many of each you carry, red when you have none. + adds an item, right-click removes one.", rows = {
         { "dropdown", "open", "Open it", RaidList.OPENS },
         { "slider", "scale", "Window size (%)", 50, 200, 5 },
         { "dropdown", "day", "Day", RaidList.DAYS, hidden = NotTimed },

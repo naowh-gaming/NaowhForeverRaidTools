@@ -23,7 +23,7 @@ local GROUPS = {
         { "rank", "officerRank", "Officers are this rank and above" },
         { "button", "Promote now", function() RaidTools.Promote(true) end, "Promote" },
     } },
-    { title = "BREAK TIMER", note = "Start one with /frt break 5. Move the bar with Size and Move.", rows = {
+    { title = "BREAK TIMER", note = "Start one with /break 5. Move the bar with Size and Move.", rows = {
         { "toggle", "breakShow", "Show the break bar" },
         { "toggle", "breakSound", "Speak the start, last minute and end" },
         { "toggle", "breakPrint", "Print the time left in chat" },
@@ -34,13 +34,10 @@ local GROUPS = {
         { "font", "breakFont", "Font" },
         { "toggle", "breakBorder", "Black border" },
     } },
-    { title = "PULL TIMER", note = "Start one with /frt pull, or Pull on the Tonight screen. Everyone gets the countdown, the spoken count and the reminders set before the pull.", rows = {
+    { title = "PULL TIMER", note = "Start one with /pull. Everyone gets the countdown and the spoken count.", rows = {
         { "slider", "pullSeconds", "Pull timer length (seconds)", 3, 30, 1 },
         { "slider", "pullCount", "Count the last seconds aloud (0 = off)", 0, 10, 1 },
         { "button", "Start a pull timer", function() RaidTools.Pull() end, "Pull" },
-    } },
-    { title = "MARKER BAR", note = "Left-click a symbol to mark your target, right-click to place its world marker; hold Shift to clear. Move it with Size and Move.", rows = {
-        { "toggle", "markerBar", "Show the marker bar" },
     } },
     { title = "BOSS BLOCK", note = "Only during raid boss fights; our displays already show what matters.", rows = {
         { "toggle", "blockEmotes", "Hide boss emotes in the middle of the screen" },
@@ -49,6 +46,7 @@ local GROUPS = {
     { title = "OTHER", rows = {
         { "toggle", "autoRepair", "Repair my gear at merchants" },
         { "toggle", "lootReminder", "Remind me to loot after a raid boss" },
+        { "toggle", "combatLog", "Turn the combat log on in raids" },
     } },
 }
 

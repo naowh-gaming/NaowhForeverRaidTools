@@ -55,8 +55,8 @@ local NESTED = {
         promote = false, promoteNames = "", promoteOfficers = false, officerRank = 1,
         breakShow = true, breakSound = true, breakPrint = false, breakAnnounce = true, breakWidth = 300, breakHeight = 24,
         breakFont = "Naowh", breakTexture = "Naowh", breakBorder = false, breakBorderStyle = "Solid", breakSlug = false,
-        autoRepair = false, lootReminder = true, pullSeconds = 10, pullCount = 5,
-        blockEmotes = false, blockTalkingHead = false, markerBar = false,
+        autoRepair = false, lootReminder = true, combatLog = false, pullSeconds = 10, pullCount = 5,
+        blockEmotes = false, blockTalkingHead = false,
     },
     interrupt = {
         enabled = true, unit = "Target", speak = true, showName = true, font = "Naowh", texture = "Naowh",
@@ -74,7 +74,7 @@ local NESTED = {
         back = "None", backColour = { r = 0.031, g = 0.035, b = 0.047 }, border = false, borderStyle = "Solid",
     },
     markers = {
-        size = 26, spacing = 4, utility = true, groupOnly = true,
+        enabled = false, visibility = "In a raid", size = 26, spacing = 4, utility = true,
         back = "Naowh", backColour = { r = 0.031, g = 0.035, b = 0.047 }, border = true, borderStyle = "Pixels Textured",
     },
     buffs = {
@@ -269,6 +269,7 @@ local function Boot()
     db.auraGlows = db.auraGlows or {}
     db.auraDisplays = db.auraDisplays or {}
     db.auraSounds = db.auraSounds or {}
+    db.moveGroups = db.moveGroups or {}
     db.assignments = db.assignments or {}
     db.nicknames = db.nicknames or { mine = "", known = {} }
     db.nextID = db.nextID or 1

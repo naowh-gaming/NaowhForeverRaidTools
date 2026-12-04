@@ -8,7 +8,7 @@ local PAD, GAP = UI.PAD, UI.GAP
 
 local KEY = "Nicknames"
 local BELOW_HEIGHT = 480
-local MINE_HEIGHT = 76
+local MINE_HEIGHT = 92
 local PANEL_PAD = 12
 local ROW_HEIGHT = 28
 local MAX_ROWS = 9

@@ -74,18 +74,18 @@ end
 
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, encounterID)
-    if event == "ENCOUNTER_START" then Start(encounterID) elseif not Display.IsUnlocked() then Hide() end
+    if event == "ENCOUNTER_START" then Start(encounterID) elseif not Display.IsUnlocked("Note") then Hide() end
 end)
 
 local function Sample()
     Show(table.concat(OnScreenNote.Lines(SAMPLE_REMINDERS, SAMPLE_ASSIGNS), "\n"))
 end
 
-RT.Listen("Unlocked", function(unlocked)
-    if unlocked then Sample() else Hide() end
+RT.Listen("Unlocked", function()
+    if Display.IsUnlocked("Note") then Sample() else Hide() end
 end)
 RT.Listen("SettingsChanged", function()
-    if frame and Display.IsUnlocked() then Sample() end
+    if frame and Display.IsUnlocked("Note") then Sample() end
 end)
 
 RT.OnReady(function()

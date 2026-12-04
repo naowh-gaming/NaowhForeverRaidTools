@@ -32,6 +32,7 @@ local TEXT_NO_GUILD = "You are not in a guild."
 local TEXT_PROMOTED = "Promoted %d raiders."
 local TEXT_NOT_LEADER = "Only the raid leader can promote."
 local TEXT_REPAIRED = "Repaired your gear."
+local TEXT_LOG_ON, TEXT_LOG_OFF = "Combat log on.", "Combat log off."
 local TEXT_LOOT = "Loot the boss"
 
 local events = CreateFrame("Frame")
@@ -183,7 +184,7 @@ end
 local function StopBreak()
     breakEnds = nil
     events:SetScript("OnUpdate", nil)
-    if bar and not Display.IsUnlocked() then bar:Hide() end
+    if bar and not Display.IsUnlocked("Break") then bar:Hide() end
 end
 
 local function OnBreakTick(_, elapsed)
@@ -252,6 +253,23 @@ local function StopPullCount()
     end
 end
 
+-- Only stops a log this addon started, so one turned on by hand keeps running.
+local function CombatLog()
+    local want = S().combatLog and RT.InRaidInstance()
+    local db = RT.DB()
+    if want and not LoggingCombat() then
+        LoggingCombat(true)
+        db.combatLogStarted = true
+        RT.Print(TEXT_LOG_ON)
+    elseif not want and db.combatLogStarted then
+        db.combatLogStarted = nil
+        if LoggingCombat() then
+            LoggingCombat(false)
+            RT.Print(TEXT_LOG_OFF)
+        end
+    end
+end
+
 local function CountPull(remaining)
     StopPullCount()
     for n = math.min(S().pullCount, math.floor(remaining)), 1, -1 do
@@ -269,11 +287,13 @@ function Apply()
     Want("GROUP_ROSTER_UPDATE", settings.promote or convertPending)
     Want("MERCHANT_SHOW", settings.autoRepair)
     Want("ENCOUNTER_END", settings.lootReminder)
+    Want("PLAYER_ENTERING_WORLD", settings.combatLog)
+    CombatLog()
     if (settings.inviteGuildOnly or settings.acceptGuild or settings.promoteOfficers) and IsInGuild() then
         C_GuildInfo.GuildRoster()
     end
     if bar then StyleBar() end
-    if bar and bar:IsShown() and Display.IsUnlocked() then PaintBar(SAMPLE_SECONDS, SAMPLE_SECONDS) end
+    if bar and bar:IsShown() and Display.IsUnlocked("Break") then PaintBar(SAMPLE_SECONDS, SAMPLE_SECONDS) end
 end
 
 events:SetScript("OnEvent", function(_, event, a, b, _, _, e)
@@ -299,14 +319,16 @@ events:SetScript("OnEvent", function(_, event, a, b, _, _, e)
         if RT.InRaidInstance() then CountPull(b) end
     elseif event == "CANCEL_PLAYER_COUNTDOWN" then
         StopPullCount()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        CombatLog()
     end
 end)
 
 RT.Listen("BreakReceived", function(seconds) StartBreak(seconds, false) end)
 RT.Listen("SettingsChanged", Apply)
 RT.Listen("ProfileChanged", Apply)
-RT.Listen("Unlocked", function(unlocked)
-    if unlocked then
+RT.Listen("Unlocked", function()
+    if Display.IsUnlocked("Break") then
         PaintBar(SAMPLE_SECONDS, SAMPLE_SECONDS)
     elseif bar and not breakEnds then
         bar:Hide()

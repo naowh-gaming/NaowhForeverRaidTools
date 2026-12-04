@@ -329,7 +329,7 @@ function Refresh()
     pending = nil
     if not frame or InCombatLockdown() then return end
     StopRange()
-    if Display.IsUnlocked() then return Show(PreviewList()) end
+    if Display.IsUnlocked("Buffs") then return Show(PreviewList()) end
     local list = R.Collect()
     if not list then return end
     Show(list)

@@ -43,6 +43,19 @@ local ANCHORS = { "Text", "Bar", "Icon", "Circle", "Notice", "Interrupt", "Break
 local STYLE_KEY = { Text = "text", Bar = "bar", Icon = "icon", Circle = "circle" }
 local ANCHOR_LABEL = { Text = "Text reminders", Bar = "Bar reminders", Icon = "Icon reminders", Circle = "Circle reminders", Notice = "Ready check text", Interrupt = "Interrupts", Break = "Break timer", BossBar = "Boss bars", BossEmph = "Emphasized boss bars", Note = "Raid note on screen", Markers = "Marker bar", Buffs = "Buffs and consumables" }
 local TEXT_EDIT = "Edit"
+-- Size and Move shows the groups switched on; the rest stay hidden until picked on the move bar.
+local GROUPS = {
+    { key = "bosses", label = "Boss bars", kinds = { "BossBar", "BossEmph" }, on = true },
+    { key = "leader", label = "Raid leader", kinds = { "Notice", "Break", "Markers" }, on = true },
+    { key = "buffs", label = "Buffs", kinds = { "Buffs" }, on = true },
+    { key = "reminders", label = "Reminders", kinds = { "Text", "Bar", "Icon", "Circle", "Note" } },
+    { key = "interrupts", label = "Interrupts", kinds = { "Interrupt" } },
+    { key = "tracked", label = "Tracked auras", kinds = { "Tracked" } },
+}
+local GROUP_OF = {}
+for _, group in ipairs(GROUPS) do
+    for _, kind in ipairs(group.kinds) do GROUP_OF[kind] = group end
+end
 local NOTICE_SAMPLE = "Missing: Neck\nDurability 18%\nYou are in group 2"
 local PREVIEW = {
     { text = "Personals", display = "Text" },
@@ -153,8 +166,14 @@ end
 
 Display.Border = Border
 
-function Display.FrameBorder(frame)
-    local border = Border(frame)
+function Display.FrameBorder(frame, inset)
+    local around
+    if inset then
+        around = frame:CreateTexture()
+        around:SetPoint("TOPLEFT", inset, -inset)
+        around:SetPoint("BOTTOMRIGHT", -inset, inset)
+    end
+    local border = Border(frame, around)
     border:SetStyle(FRAME_BORDER)
     border:SetShown(true)
     return border
@@ -701,25 +720,39 @@ local function Preview()
     Display.Clear()
     for i = 1, #PREVIEW do
         local sample = PREVIEW[i]
-        Display.Show(sample, PREVIEW_LOOP - (sample.offset or 0), true)
+        if Display.IsUnlocked(sample.display) then Display.Show(sample, PREVIEW_LOOP - (sample.offset or 0), true) end
     end
 end
 
-function Display.IsUnlocked()
-    return unlocked
+function Display.GroupShown(group)
+    local saved = RT.DB().moveGroups[group.key]
+    if saved == nil then return group.on == true end
+    return saved
+end
+
+-- With a kind, only true while that kind's group is shown on the move bar.
+function Display.IsUnlocked(kind)
+    return unlocked and (kind == nil or Display.GroupShown(GROUP_OF[kind]))
+end
+
+Display.MOVE_GROUPS = GROUPS
+
+local function ShowHandles()
+    for i = 1, #ANCHORS do
+        local kind = ANCHORS[i]
+        local on = Display.IsUnlocked(kind)
+        anchors[kind]:EnableMouse(on)
+        anchors[kind].handle:SetShown(on)
+    end
 end
 
 function Display.Unlock()
     if unlocked then return end
     Build()
     unlocked = true
-    for i = 1, #ANCHORS do
-        local anchor = anchors[ANCHORS[i]]
-        anchor:EnableMouse(true)
-        anchor.handle:Show()
-    end
+    ShowHandles()
     Preview()
-    Display.Notice(NOTICE_SAMPLE)
+    if Display.IsUnlocked("Notice") then Display.Notice(NOTICE_SAMPLE) end
     RT.Fire("Unlocked", true)
     previewTimer = C_Timer.NewTicker(PREVIEW_LOOP, Preview)
 end
@@ -728,14 +761,19 @@ function Display.Lock()
     if not unlocked then return end
     unlocked = false
     previewTimer:Cancel()
-    for i = 1, #ANCHORS do
-        local anchor = anchors[ANCHORS[i]]
-        anchor:EnableMouse(false)
-        anchor.handle:Hide()
-    end
+    ShowHandles()
     ShowNotice(false)
     Display.Clear()
     RT.Fire("Unlocked", false)
+end
+
+function Display.ShowGroup(group, on)
+    RT.DB().moveGroups[group.key] = on
+    if not unlocked then return end
+    ShowHandles()
+    Preview()
+    if Display.IsUnlocked("Notice") then Display.Notice(NOTICE_SAMPLE) else ShowNotice(false) end
+    RT.Fire("Unlocked", true)
 end
 
 RT.Listen("ProfileChanged", function()

@@ -49,6 +49,7 @@ Kit\Settings\Page.lua
 UI\Widgets.lua
 UI\Form.lua
 UI\Look.lua
+UI\MoveBar.lua
 UI\Window.lua
 UI\MinimapButton.lua
 UI\HomePage.lua
@@ -65,6 +66,7 @@ UI\ReadyPage.lua
 UI\AssignmentsPage.lua
 UI\InterruptsPage.lua
 UI\RaidToolsPage.lua
+UI\MarkersPage.lua
 UI\ReminderDefaults.lua
 UI\BossBarsPage.lua
 UI\ProfilesPage.lua

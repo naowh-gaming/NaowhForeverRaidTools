@@ -16,7 +16,8 @@ local TIP_CLEAR = { { "Left-click", "Clear your target's marker" }, { "Right-cli
 local TIP_READY = { { "Click", "Start a ready check" } }
 local TIP_PULL = { { "Click", "Start the pull timer" } }
 local TEXT_CLEAR, TEXT_READY, TEXT_PULL = "Clear markers", "Ready check", "Pull timer"
-local IN_GROUP, SHOW, HIDE = "[group] show; hide", "show", "hide"
+local SHOW, HIDE = "show", "hide"
+local DRIVERS = { ["In a raid"] = "[group:raid] show; hide", ["In a group"] = "[group] show; hide", Always = SHOW }
 local PAD, DIVIDER_GAP = 4, 6
 local REST_ALPHA, NO_LEAD_ALPHA = 0.8, 0.35
 local LINE_HEIGHT = 2
@@ -24,6 +25,10 @@ local ACCENT = { 0, 0.569, 0.929 }
 local RAISED = { 0.110, 0.122, 0.149 }
 local INK = { 0.961, 0.965, 0.973 }
 local TEXT_SIZE = 11
+-- World markers change after the click lands, and no event tells the bar.
+local WORLD_REPAINT = 0.5
+
+RT.Markers = { VISIBILITY = { "In a raid", "In a group", "Always" } }
 
 local bar, back, divider
 local symbols, utilities = {}, {}
@@ -141,7 +146,7 @@ local function Paint()
 end
 
 local function Layout()
-    local style, on = RT.Settings().markers, RT.Settings().tools.markerBar
+    local style = RT.Settings().markers
     local size, step = style.size, style.size + style.spacing
     for i, b in ipairs(symbols) do
         b:SetSize(size, size)
@@ -165,7 +170,7 @@ local function Layout()
     bar:SetPoint("TOPLEFT", Display.Anchor("Markers"), "TOPLEFT")
     Display.StyleBacking(back, style)
     Display.ShowBacking(back, true)
-    local shown = not on and HIDE or (Display.IsUnlocked() or not style.groupOnly) and SHOW or IN_GROUP
+    local shown = not style.enabled and HIDE or Display.IsUnlocked("Markers") and SHOW or DRIVERS[style.visibility]
     RegisterStateDriver(bar, "visibility", shown)
     Paint()
 end
@@ -179,7 +184,12 @@ local function Apply()
     events:UnregisterEvent("PLAYER_REGEN_ENABLED")
     if not bar then
         Build()
-        for _, b in ipairs(symbols) do b:SetScript("PostClick", Paint) end
+        for _, b in ipairs(symbols) do
+            b:SetScript("PostClick", function()
+                Paint()
+                C_Timer.After(WORLD_REPAINT, Paint)
+            end)
+        end
     end
     Layout()
 end

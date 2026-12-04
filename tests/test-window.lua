@@ -40,6 +40,7 @@ local function Methods(w)
         GetParent = function(self) return self.parent end,
         SetParent = function(self, p) self.parent = p end,
         SetText = function(self, text) self.text = text end,
+        SetTexture = function(self, texture) self.texture = texture end,
         GetText = function(self) return self.text or "" end,
         SetScript = function(self, name, fn) self.scripts[name] = fn end,
         GetScript = function(self, name) return self.scripts[name] end,
@@ -221,7 +222,7 @@ local Settings = RT.Shared.Settings
 local PAGES = { "raids.OnyxiasLair", "raids.HyjalSummit", "raids.BarrowDeeps", "home", "notes.shared", "notes.personal", "alerts", "timeline", "alerts.defaults", "alerts.speech",
     "bossbars.general", "bossbars.text", "bossbars.icon", "bossbars.bars", "bossbars.emphasized",
     "bossbars.abilities", "bossbars.game", "aurasounds",
-    "auratracking", "auraglows", "interrupts", "raidtools", "ready", "assignments", "versions", "nicknames", "profiles",
+    "auratracking", "auraglows", "buffs", "interrupts", "markers", "raidtools", "ready", "assignments", "versions", "nicknames", "profiles",
     "general", "raidlist" }
 for _, id in ipairs(PAGES) do
     RT.Window.Open(id)
@@ -336,9 +337,9 @@ end
 local portrait
 for _, f in ipairs(frames) do
     local banner = rawget(f, "banner")
-    if banner and rawget(banner, "displayID") then portrait = banner.displayID end
+    if banner and rawget(banner, "portrait") and rawget(banner.portrait, "texture") then portrait = banner.portrait.texture end
 end
-ok(portrait == 8570, "Onyxia's row shows her portrait")
+ok(portrait == 1379025, "Onyxia's row shows her Dungeon Journal portrait")
 local alertsBefore = #RT.Alerts.List()
 for _, f in ipairs(frames) do
     if rawget(f, "spellID") == 18435 and f.add then f.add.scripts.OnClick(f.add) end
@@ -496,5 +497,17 @@ ok(Tick(), "the Raid List opens at its day and time")
 ok(not Tick(), "once")
 raidList.hour, raidList.minute = now.hour, now.min
 ok(Tick(), "a new time opens it again the same day")
+RT.Window.Open("general")
+RT.Window.Move()
+FlushTimers()
+ok(RT.Display.IsUnlocked() and not RT.Window.Frame():IsShown(), "Size and Move puts the window away")
+local reminders = RT.Display.MOVE_GROUPS[4]
+ok(RT.Display.IsUnlocked("BossBar") and not RT.Display.IsUnlocked("Text"), "boss bars show and reminders start hidden")
+RT.Display.ShowGroup(reminders, true)
+ok(RT.Display.IsUnlocked("Text"), "a group can be shown on the move bar")
+RT.Display.ShowGroup(reminders, nil)
+RT.Display.Lock()
+FlushTimers()
+ok(not RT.Display.IsUnlocked() and RT.Window.Frame():IsShown(), "Save and exit brings the window back")
 ok(#errors == 0, "no errors at login: " .. tostring(errors[1]))
 print(("test-window: %d checks passed"):format(checks))

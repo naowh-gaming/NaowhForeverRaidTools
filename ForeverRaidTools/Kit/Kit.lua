@@ -116,31 +116,32 @@ function ns.Border(frame, color, alpha)
     return border
 end
 
+-- GetStringWidth reads 0 until the font has drawn, so measure again each frame until it has.
+local function FitButton(btn)
+    local need = btn.label:GetStringWidth()
+    if need > btn:GetWidth() then btn:SetWidth(need + 2 * BUTTON_TEXT_PAD) end
+    btn:SetScript("OnUpdate", need == 0 and (btn.label:GetText() or "") ~= "" and FitButton or nil)
+end
+
 function ns.Button(parent, text, w, h, onClick, plain)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(w, h)
     local fill = plain and T.grey or T.accent
     local bg = ns.Solid(btn, "BACKGROUND", fill, 1)
     bg:SetAllPoints()
-    local border = ns.Border(btn, fill)
+    local border = ns.Border(btn, BLACK)
     local lbl = ns.Font(btn, BUTTON_TEXT_SIZE, nil, plain and T.fg or T.bg)
     lbl:SetPoint("CENTER")
-    hooksecurefunc(lbl, "SetText", function()
-        local need = lbl:GetStringWidth()
-        if need > btn:GetWidth() then btn:SetWidth(need + 2 * BUTTON_TEXT_PAD) end
-    end)
-    lbl:SetText(text)
     btn.label = lbl
+    hooksecurefunc(lbl, "SetText", function() FitButton(btn) end)
+    lbl:SetText(text)
     btn:SetScript("OnClick", function() if onClick then onClick() end end)
     btn:SetScript("OnEnter", function()
-        if plain then
-            border:SetColor(T.muted.r, T.muted.g, T.muted.b)
-        else
-            bg:SetColorTexture(T.accentSoft.r, T.accentSoft.g, T.accentSoft.b, 1)
-        end
+        border:SetColor(T.fg.r, T.fg.g, T.fg.b)
+        if not plain then bg:SetColorTexture(T.accentSoft.r, T.accentSoft.g, T.accentSoft.b, 1) end
     end)
     btn:SetScript("OnLeave", function()
-        border:SetColor(fill.r, fill.g, fill.b)
+        border:SetColor(BLACK.r, BLACK.g, BLACK.b)
         bg:SetColorTexture(fill.r, fill.g, fill.b, 1)
     end)
     return btn
@@ -225,9 +226,15 @@ function Parts.Link(parent, onClick, arrow)
     return link
 end
 
+local function FitLink(link)
+    local width = link.text:GetStringWidth()
+    link:SetWidth(math.ceil(width) + (link.arrow and LINK_ARROW_ROOM or 0))
+    link:SetScript("OnUpdate", width == 0 and (link.text:GetText() or "") ~= "" and FitLink or nil)
+end
+
 function Parts.SetLink(link, text)
     link.text:SetText(text)
-    link:SetWidth(math.ceil(link.text:GetStringWidth()) + (link.arrow and LINK_ARROW_ROOM or 0))
+    FitLink(link)
 end
 
 local function Smooth(tex)

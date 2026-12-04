@@ -228,8 +228,8 @@ end
 events:SetScript("OnEvent", AuraTracking.Apply)
 RT.Listen("SettingsChanged", AuraTracking.Apply)
 RT.Listen("ProfileChanged", AuraTracking.Apply)
-RT.Listen("Unlocked", function(on)
-    unlocked = on
+RT.Listen("Unlocked", function()
+    unlocked = RT.Display.IsUnlocked("Tracked")
     for i = 1, #slots do PaintHolder(slots[i]) end
 end)
 function AuraTracking.BossDebuffs()
