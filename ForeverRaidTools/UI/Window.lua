@@ -48,10 +48,11 @@ local SIDE_ART = { file = 5201892, width = 422, height = 708, leftTexCoord = 1 /
     topTexCoord = 293 / 1024, bottomTexCoord = 1001 / 1024 }
 local SIDE_SHADE = 0.5
 -- Each raid's painting in the header, drawn around a point of the picture (in its own w x h pixels) at a scale and
--- width, solid up to the knee and fading out to the right.
+-- width, solid up to the knee and fading out to the right. Onyxia's is Wowhead's guide banner of her in her lair.
 local PAINT = { alpha = 0.6, knee = 0.3 }
 local PAINTINGS = {
-    OnyxiasLair = { file = 1396508, w = 512, h = 512, focus = { 201, 108 }, scale = 1.15, width = 360, alpha = 0.75 },
+    OnyxiasLair = { file = "Interface\\AddOns\\ForeverRaidTools\\Media\\onyxia_banner", w = 1920, h = 384,
+        focus = { 972, 180 }, scale = 0.36, width = 700, alpha = 0.8, knee = 0.6 },
     HyjalSummit = { file = 131847, w = 2048, h = 2048, focus = { 1024, 1050 }, scale = 0.487, width = 1000 },
     BarrowDeeps = { file = 1411849, w = 512, h = 512, focus = { 197, 168 }, scale = 1.3, width = 400 },
 }
